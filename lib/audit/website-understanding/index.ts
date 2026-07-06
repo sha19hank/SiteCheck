@@ -1,166 +1,176 @@
-import { GoogleGenAI } from "@google/genai";
-import { ScrapedData, WebsiteType, WebsiteUnderstanding, WebsiteUnderstandingResult, WebsiteClassification } from "../../../types";
+// ═══════════════════════════════════════════════════════════════════════════════
+// Website Understanding Engine — Orchestrator
+//
+// Sprint 2B — Milestone 2
+//
+// Replaces the legacy LLM-based website understanding engine.
+// Fully deterministic. No AI, no ML, no API calls.
+//
+// Pipeline:
+//   StructuralFacts
+//     → Feature Extraction
+//     → Classification (Site Type + Purpose)
+//     → Analysis (Structure, Content, Nav, Conversion, Trust, Technical)
+//     → Relationship Graph
+//     → Identity + Journey Builders
+//     → Validation
+//     → WebsiteUnderstandingV2
+//
+// The legacy engine is preserved in index.legacy.ts.
+// ═══════════════════════════════════════════════════════════════════════════════
 
-export async function understandWebsite(
-  data: ScrapedData,
-  classification?: WebsiteClassification // Phase 1A classification
-): Promise<WebsiteUnderstandingResult> {
-  
-  // ─── Deterministic Extraction (Phase 4.5) ──────────────────────────────────
-  
-  // Value Proposition Extraction (Priority: Meta > OG > Hero > H1+H2)
-  let rawVP = "";
-  if (data.metaDescription && data.metaDescription.length > 20) {
-    rawVP = data.metaDescription;
-  } else if (data.h1s && data.h1s.length > 0) {
-    rawVP = data.h1s[0];
-    if (data.h2s && data.h2s.length > 0) {
-      rawVP += " - " + data.h2s[0];
-    }
-  } else {
-    rawVP = "Could not deterministically extract value proposition.";
-  }
+import type { StructuralFacts } from "../structural-parser/types";
+import type { WebsiteUnderstandingV2 } from "./types";
+import type { WebsiteUnderstandingResult } from "@/types";
 
-  // Audience & Business Model inferred from Classification
-  const baseType = classification?.websiteType || "unknown";
-  let targetAudience = "General Audience";
+// Pipeline stages
+import { extractFeatures } from "./features";
+import { classifySiteType } from "./classifiers/site-type";
+import { classifyPurpose } from "./classifiers/purpose";
+import { analyzeStructure } from "./analyzers/structure";
+import { analyzeContent } from "./analyzers/content";
+import { analyzeNavigation } from "./analyzers/navigation";
+import { analyzeConversion } from "./analyzers/conversion";
+import { analyzeTrust } from "./analyzers/trust";
+import { analyzeTechnical } from "./analyzers/technical";
+import { analyzeRelationships } from "./analyzers/relationships";
+import { buildIdentity } from "./builders/identity";
+import { buildJourney } from "./builders/journey";
+import { validateUnderstanding } from "./validators";
+
+const ENGINE_VERSION = "2.0.0";
+const PARSER_VERSION = "1.0.0";
+
+export function buildWebsiteUnderstanding(facts: StructuralFacts): WebsiteUnderstandingResult {
+  // 1. Feature Extraction
+  const features = extractFeatures(facts);
+
+  // 2. Classification (runs on features, not raw facts)
+  const siteTypeClassification = classifySiteType(features);
+  const purposeClassification = classifyPurpose(features);
+
+  // 3. Analysis (each analyzer is independent)
+  const structure = analyzeStructure(features);
+  const content = analyzeContent(features);
+  const navigation = analyzeNavigation(features);
+  const conversion = analyzeConversion(features);
+  const trust = analyzeTrust(features);
+  const technical = analyzeTechnical(features, facts.performance);
+
+  // 4. Relationship Graph
+  const relationships = analyzeRelationships(features);
+
+  // 5. Identity + Journey Builders
+  const identity = buildIdentity(facts, features, siteTypeClassification);
+  const journey = buildJourney(features);
+
+  // 6. Derive legacy-compatible fields
+  const websiteType = siteTypeClassification.primary.type;
+  const primaryGoal = purposeClassification.primary;
+
   let businessModel = "Unknown";
   let monetizationModel = "Unknown";
-  
-  if (baseType === "saas") {
+  let targetAudience = "General Audience";
+
+  if (websiteType === "saas") {
     businessModel = "Software as a Service (B2B/B2C)";
-    monetizationModel = data.hasPricing ? "Subscription Tiered" : "Enterprise / Custom Pricing";
+    monetizationModel = features.hasPricing ? "Subscription Tiered" : "Enterprise / Custom Pricing";
     targetAudience = "Businesses and Professionals";
-  } else if (baseType === "ecommerce") {
+  } else if (websiteType === "ecommerce") {
     businessModel = "Direct to Consumer (D2C)";
     monetizationModel = "One-time Purchase";
     targetAudience = "Consumers";
-  } else if (baseType === "creator") {
+  } else if (websiteType === "creator") {
     businessModel = "Creator / Influencer";
     monetizationModel = "Sponsorships, Infoproducts, or Community";
     targetAudience = "Fans and Followers";
-  } else if (baseType === "agency") {
+  } else if (websiteType === "agency") {
     businessModel = "Service Provider / Agency";
     monetizationModel = "Services (Retainer or Project)";
     targetAudience = "Businesses needing services";
-  } else if (baseType === "local_business") {
+  } else if (websiteType === "local_business") {
     businessModel = "Local Service Business";
     monetizationModel = "Services (In-person)";
     targetAudience = "Local Residents/Businesses";
+  } else if (websiteType === "blog") {
+    businessModel = "Content / Media";
+    monetizationModel = "Advertising or Sponsorships";
+    targetAudience = "Readers and Subscribers";
+  } else if (websiteType === "portfolio") {
+    businessModel = "Freelance / Independent";
+    monetizationModel = "Services (Project-based)";
+    targetAudience = "Potential Clients";
   }
-  
-  const deterministicFallback: WebsiteUnderstanding = {
-    proposedWebsiteType: baseType,
-    platformType: classification?.platformType || "N/A",
-    websiteType: baseType,
+
+  // Value proposition
+  let valuePropositionRaw = "";
+  if (features.metaDescription && features.metaDescription.length > 20) {
+    valuePropositionRaw = features.metaDescription;
+  } else if (features.title) {
+    valuePropositionRaw = features.title;
+  } else {
+    valuePropositionRaw = "Could not deterministically extract value proposition.";
+  }
+
+  // 7. Assemble the full understanding object
+  const understanding: WebsiteUnderstandingV2 = {
+    // Legacy-compatible fields
+    proposedWebsiteType: websiteType,
+    platformType: identity.detectedPlatform,
+    websiteType,
     businessModel,
-    primaryGoal: data.hasPricing ? "Direct Sales/Conversion" : (data.hasContactForm ? "Lead Generation" : "Brand Awareness"),
+    primaryGoal,
     targetAudience,
-    pagePurpose: "Homepage / Landing Page",
+    pagePurpose: identity.homepageType,
     monetizationModel,
-    valuePropositionRaw: rawVP,
-    valuePropositionNormalized: rawVP,
+    valuePropositionRaw,
+    valuePropositionNormalized: valuePropositionRaw,
     customerJourneyStage: "Awareness / Consideration",
-    confidence: 0.5,
-    evidence: ["Extracted deterministically from metadata, H1s, and classification."]
+    confidence: siteTypeClassification.primary.confidence,
+    evidence: siteTypeClassification.primary.matchedSignals,
+
+    // Sprint 2B additions
+    id: `wu_${Date.now()}`,
+    engineVersion: ENGINE_VERSION,
+    parserVersion: PARSER_VERSION,
+    generatedAt: new Date().toISOString(),
+
+    siteIdentity: identity,
+    structure,
+    content,
+    navigation,
+    userJourney: journey,
+    conversion,
+    trust,
+    technical,
+    relationships,
+    classification: siteTypeClassification,
+    purposeClassification,
+    features,
+
+    diagnostics: {
+      warnings: [],
+      limitations: [],
+      unknowns: [],
+      missingEvidence: [],
+      assumptions: [],
+      lowConfidenceAreas: [],
+      conflictingSignals: []
+    }
   };
 
-  // ─── AI Cleanup ─────────────────────────────────────────────────────────────
+  // 8. Validate and populate diagnostics
+  const validated = validateUnderstanding(understanding);
 
-  const prompt = `
-You are a master business analyst and conversion rate optimization expert.
-Analyze the following scraped website data to clean up and normalize the value proposition, and infer the deeper business model and target audience.
-
-### SCRAPED DATA:
-Title: ${data.title || "N/A"}
-Meta Description: ${data.metaDescription || "N/A"}
-H1s: ${(data.h1s || []).join(" | ")}
-H2s: ${(data.h2s || []).slice(0, 10).join(" | ")}
-CTAs: ${(data.ctaTexts || []).join(" | ")}
-Has Pricing: ${data.hasPricing}
-Has Contact Form: ${data.hasContactForm}
-Deterministic Base Type: ${baseType}
-Deterministic Raw Value Prop: ${rawVP}
-
-### INSTRUCTIONS:
-Return ONLY a valid JSON object matching this schema exactly, with NO markdown formatting, NO backticks, NO explanations.
-
-{
-  "proposedWebsiteType": "string (MUST BE EXACTLY ONE OF: saas, ecommerce, agency, creator, blog, local_business, marketplace, nonprofit, community, portfolio, or other)",
-  "platformType": "string (e.g., Developer Platform, Design Platform, Website Platform, Productivity Platform, Creator Platform, Media Platform, or N/A)",
-  "businessModel": "string (e.g., B2B SaaS, D2C Ecommerce, Local Service Provider, Creator/Influencer, Enterprise Agency)",
-  "primaryGoal": "string (e.g., Lead Generation, Direct Sales, Audience Building, Brand Awareness)",
-  "targetAudience": "string (e.g., Enterprise IT Buyers, Expecting Mothers, Local Homeowners, Independent Developers)",
-  "pagePurpose": "string (e.g., Homepage, Product Landing Page, Pricing Page, Contact Page)",
-  "monetizationModel": "string (e.g., Subscription, One-time Purchase, Advertising, Services, Freemium SaaS)",
-  "valuePropositionRaw": "string (Copy the Deterministic Raw Value Prop exactly)",
-  "valuePropositionNormalized": "string (Clean up the raw VP into a crisp, 10-word-or-less value proposition)",
-  "customerJourneyStage": "string (e.g., Awareness, Consideration, Decision, Retention)",
-  "confidence": number (0 to 1, indicating how certain you are of this analysis),
-  "evidence": ["string", "string"] (List exactly 2-3 specific phrases or elements from the data that led to this conclusion)
+  return {
+    data: validated as any, // Cast to legacy WebsiteUnderstanding for backwards compatibility
+    log: {
+      step: "website_understanding",
+      status: "Success",
+      fallbackUsed: false,
+    }
+  };
 }
-`;
 
-  let rawResponse = "";
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not set.");
-    }
-
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-      }
-    });
-
-    rawResponse = response.text || "";
-    const parsed = JSON.parse(rawResponse) as WebsiteUnderstanding;
-    
-    // Safety check - ensure raw VP is carried over correctly
-    if (!parsed.valuePropositionRaw) {
-      parsed.valuePropositionRaw = rawVP;
-    }
-    
-    return {
-      data: parsed,
-      log: {
-        step: "website_understanding",
-        status: "Success",
-        fallbackUsed: false,
-        rawResponse: rawResponse,
-      }
-    };
-  } catch (error: any) {
-    console.error("Website Understanding AI generation failed:", error);
-    let aiStatus: import("../../../types").AiStatus = "AI_ERROR";
-    const errorMessage = error.message || "";
-    
-    if (errorMessage.includes("429") || errorMessage.includes("RATE_LIMITED") || errorMessage.includes("exhausted")) {
-      aiStatus = "AI_QUOTA_EXCEEDED";
-    } else if (errorMessage.includes("503") || errorMessage.includes("unavailable") || errorMessage.includes("high demand")) {
-      aiStatus = "AI_RATE_LIMITED";
-    } else if (errorMessage.includes("API key not valid") || errorMessage.includes("INVALID_API_KEY") || errorMessage.includes("400")) {
-      aiStatus = "AI_DISABLED";
-    } else if (errorMessage.includes("timeout")) {
-      aiStatus = "AI_TIMEOUT";
-    }
-
-    // Since AI failed, we fallback entirely to deterministic understanding
-    return {
-      data: deterministicFallback,
-      log: {
-        step: "website_understanding",
-        status: "Failed",
-        fallbackUsed: true,
-        errorReason: errorMessage,
-        rawResponse: rawResponse,
-        aiStatus
-      }
-    };
-  }
-}
+// Re-export the legacy function signature for backwards compatibility
+// The old understandWebsite() is preserved in index.legacy.ts

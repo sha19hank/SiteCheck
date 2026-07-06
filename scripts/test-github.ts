@@ -1,6 +1,6 @@
 import { classifyWebsite } from "../lib/audit/classifier";
 import { runCategoryAudit } from "../lib/audit/category-audits";
-import { understandWebsite } from "../lib/audit/website-understanding";
+import { understandWebsite } from "../lib/audit/website-understanding/index.legacy";
 import { generateGrowthReport } from "../lib/audit/growth-engine";
 import { ScrapedData, PageType } from "../types";
 import * as fs from "fs";

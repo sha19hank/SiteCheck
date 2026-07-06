@@ -27,10 +27,12 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   const deterministicClassification = classifyWebsite(scrapedData);
   const classEnd = performance.now();
 
-  // ── Phase 1B: Website Understanding (AI Proposal) ────────────────────────
+  // ── Phase 1B: Structural Parser → Website Understanding (Deterministic) ───
   const wuStart = performance.now();
-  const { understandWebsite } = await import("./website-understanding");
-  const wuResult = await understandWebsite(scrapedData, deterministicClassification);
+  const { parseStructuralFacts } = await import("./structural-parser");
+  const structuralFacts = parseStructuralFacts(url, domain, scrapedData, scrapeDiagnostics, pageSpeedData);
+  const { buildWebsiteUnderstanding } = await import("./website-understanding");
+  const wuResult = buildWebsiteUnderstanding(structuralFacts);
   const websiteUnderstanding = wuResult.data;
   const wuEnd = performance.now();
   // ── Phase 1C: Classification Reconciliation ──────────────────────────────────
