@@ -35,7 +35,14 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   const wuResult = buildWebsiteUnderstanding(structuralFacts);
   const websiteUnderstanding = wuResult.data;
   const wuEnd = performance.now();
-  // ── Phase 1C: Classification Reconciliation ──────────────────────────────────
+
+  // ── Phase 1C: Evidence Engine (Deterministic) ──────────────────────────────
+  const eeStart = performance.now();
+  const { buildEvidenceGraph } = await import("./evidence-engine");
+  const evidenceGraph = buildEvidenceGraph(structuralFacts, websiteUnderstanding as any);
+  const eeEnd = performance.now();
+
+  // ── Phase 1D: Classification Reconciliation ──────────────────────────────────
   const { reconcileClassification } = await import("./classifier");
   const classification = reconcileClassification(deterministicClassification, websiteUnderstanding, scrapeDiagnostics, wuResult.log);
   
@@ -155,6 +162,7 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
     classification,
     categoryAudit,
     websiteUnderstanding,
+    evidenceGraph,
     growthReport,
     consultantReport,
     executionTiming,

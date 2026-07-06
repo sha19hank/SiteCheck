@@ -320,6 +320,7 @@ export interface AuditRecord {
   classification: WebsiteClassification | null;
   categoryAudit: CategoryAudit | null;
   websiteUnderstanding: WebsiteUnderstanding | null;
+  evidenceGraph?: any; // Replace with proper import or just use any to avoid cyclic dependencies
   growthReport: GrowthReport | null;
   consultantReport: ConsultantReport | null; // Phase 4 addition
   executionTiming?: ExecutionTiming;
