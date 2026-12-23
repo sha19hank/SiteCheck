@@ -1,5 +1,4 @@
 import { scrapeUrl }        from "./scraper";
-import { fetchPageSpeed }   from "./pagespeed";
 import { calculateScores }  from "./scorer";
 import { generateAIReport } from "./ai-report";
 import { classifyWebsite }  from "./classifier";
@@ -15,12 +14,58 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   // ── Layer 1: Parallel data collection ─────────────────────────────────────
   // Screenshots run separately — non-fatal if they fail
   const scrapeStart = performance.now();
-  const [pageSpeedData, scraperResult] = await Promise.all([
-    fetchPageSpeed(url),
-    scrapeUrl(url),
+  const [{ runSiteCollectors }, { fetchPageSpeedRich }] = await Promise.all([
+    import("./collectors"),
+    import("./pagespeed-rich"),
   ]);
+  const [scraperResult, siteCollectors, psiRich] = await Promise.all([
+    scrapeUrl(url),
+    runSiteCollectors(url, domain),
+    fetchPageSpeedRich(url),
+  ]);
+  // Derive legacy PageSpeedData from psiRich.mobile (avoids duplicate PSI call)
+  const m = psiRich.mobile;
+  const pageSpeedData = m.available
+    ? {
+        performanceScore: (m.performanceScore ?? 0) / 100,
+        mobileScore: (m.performanceScore ?? 0) / 100,
+        lcp: m.lcpSeconds ?? 0,
+        fcp: m.fcpSeconds ?? 0,
+        cls: m.cls ?? 0,
+        speedIndex: m.speedIndexSeconds ?? 0,
+        ttfb: m.ttfbSeconds ?? 0,
+        hasImages: m.topOpportunities.some(o => o.id.includes("image")),
+        imageOptimizationScore: m.topOpportunities.some(o => o.id === "uses-optimized-images") ? 0.5 : 1,
+        renderBlockingResources: m.topOpportunities.filter(o => o.id === "render-blocking-resources").length,
+        passed: true,
+        unavailable: false,
+      }
+    : {
+        performanceScore: 0,
+        mobileScore: 0,
+        lcp: 0,
+        fcp: 0,
+        cls: 0,
+        speedIndex: 0,
+        ttfb: 0,
+        hasImages: false,
+        imageOptimizationScore: 0,
+        renderBlockingResources: 0,
+        passed: false,
+        unavailable: true,
+        errorReason: m.error,
+      };
   const { scrapedData, scrapeDiagnostics } = scraperResult;
   const scrapeEnd = performance.now();
+
+  // ── Phase 1.2: Technical Health & Passive Exposure Evaluator ─────────────
+  const { evaluateTechnicalHealth } = await import("./technical-health");
+  const technicalHealth = evaluateTechnicalHealth({
+    url: scrapeDiagnostics.finalUrl || url,
+    domain,
+    collectors: siteCollectors,
+    psi: psiRich,
+  });
 
   // ── Phase 1A: Deterministic Classification ──────────────────────────────────
   const classStart = performance.now();
@@ -163,6 +208,9 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
     categoryAudit,
     websiteUnderstanding,
     evidenceGraph,
+    technicalHealth,
+    psiRich,
+    cruxData: siteCollectors.crux,
     growthReport,
     consultantReport,
     executionTiming,

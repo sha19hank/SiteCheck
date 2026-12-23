@@ -117,6 +117,11 @@ const loop = new WorkerLoop(
           category_audit: record.categoryAudit ?? null,
           website_understanding: record.websiteUnderstanding ?? null,
           evidence_graph: record.evidenceGraph ?? null,
+          technical_health: record.technicalHealth ?? null,
+          psi_rich: record.psiRich ?? null,
+          crux_data: record.cruxData ?? null,
+          site_health_score: record.technicalHealth?.siteHealthScore?.score ?? null,
+          rule_version: record.technicalHealth?.ruleVersion ?? null,
           growth_report: record.growthReport ?? null,
           execution_timing: record.executionTiming ?? null,
           ai_logs: record.aiLogs ?? null,
@@ -135,6 +140,45 @@ const loop = new WorkerLoop(
 
       if (updateError) {
         throw new Error(`Failed to persist audit ${job.auditId}: ${updateError.message}`);
+      }
+
+      // Persist normalized findings rows for fast multi-page queries & re-crawl diffs
+      const findings = record.technicalHealth?.findings as Array<{
+        ruleId: string;
+        ruleVersion: string;
+        domain: string;
+        category: string;
+        scope: string;
+        status: string;
+        level: string;
+        title: string;
+        observation: string;
+        measuredValue: unknown;
+        affectedUrls: string[];
+        pagesEvaluated: number;
+        pagesAffected: number;
+      }> | undefined;
+
+      if (findings && findings.length > 0) {
+        await supabase.from("findings").delete().eq("audit_id", job.auditId);
+        await supabase.from("findings").insert(
+          findings.map(f => ({
+            audit_id: job.auditId,
+            rule_id: f.ruleId,
+            rule_version: f.ruleVersion,
+            domain: f.domain,
+            category: f.category,
+            scope: f.scope,
+            status: f.status,
+            level: f.level,
+            title: f.title,
+            observation: f.observation,
+            measured_value: f.measuredValue ?? null,
+            affected_urls: f.affectedUrls,
+            pages_evaluated: f.pagesEvaluated,
+            pages_affected: f.pagesAffected,
+          }))
+        );
       }
     }
   },

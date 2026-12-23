@@ -325,6 +325,9 @@ export interface AuditRecord {
   categoryAudit: CategoryAudit | null;
   websiteUnderstanding: WebsiteUnderstanding | null;
   evidenceGraph?: any; // Replace with proper import or just use any to avoid cyclic dependencies
+  technicalHealth?: any; // TechnicalHealthReport (P1.2)
+  psiRich?: any;         // PageSpeedRichData (P1.2)
+  cruxData?: any;        // CruxResult (P1.2)
   growthReport: GrowthReport | null;
   consultantReport: ConsultantReport | null; // Phase 4 addition
   executionTiming?: ExecutionTiming;

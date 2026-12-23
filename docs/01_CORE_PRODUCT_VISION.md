@@ -1,81 +1,29 @@
-# Core Product Vision
+# Core Product Vision (v3.1)
+
+See [MASTER_PLAN_V3.md](./MASTER_PLAN_V3.md) for the full canonical plan.
 
 ## What SiteCheck IS
-SiteCheck is an AI-powered Website Growth Consultant.
+SiteCheck is an **evidence-backed, multi-page website audit and improvement platform**.
 
-Its purpose is to evaluate how effectively a website fulfills its intended purpose and help owners improve the website's usability, clarity, trust, interaction, accessibility, conversion, and overall visitor experience.
+It combines **two lenses** into one prioritized report:
+1. **Technical & Public Exposure Health** — fast, crawlable, accessible, SEO-sound, secure headers/TLS, and free of accidental public exposure mistakes (e.g., redacted secret patterns in client JS bundles, public `.js.map` source maps, missing security headers). Works for every site type.
+2. **Experience** — purpose-aware evaluation of clarity, navigation, trust progression, CTA flow, and conversion friction.
 
-SiteCheck improves websites.
-It does not attempt to become a business strategy consultant.
+## First Target Segment
+**Indie SaaS founders and vibe-coders** — builders who ship quickly (often with React/Next.js/AI-assisted code) and benefit immediately from catching generic UX, client-rendered shells, broken flows, performance bottlenecks, and accidental public data/key exposure.
 
-## What SiteCheck is NOT
-The engine only reasons over observable website evidence. SiteCheck explicitly does NOT provide advice on:
-* Company strategy
-* Hiring advice
-* Funding advice
-* Product roadmap
-* Market expansion
-* Sales organization
-* Pricing strategy beyond what is visible on the website
-* Internal business operations
+## What SiteCheck Is NOT
+- Not a thin LLM wrapper (`scrape → prompt LLM → display`).
+- Not a backlink/keyword ranking database (no paid data APIs).
+- Not a penetration test or active security scanner (exposure checks are strictly passive & read-only).
+- Not a generic business consultant inventing context or fake revenue estimates.
 
-## Core Philosophy
-The engine must always follow this reasoning pipeline:
-
-```
-Understand Website
-↓
-Understand Purpose
-↓
-Understand Visitor
-↓
-Understand Desired Action
-↓
-Understand Current Experience
-↓
-Identify Friction
-↓
-Determine Highest Impact Improvements
-↓
-Generate Evidence-backed Recommendations
-```
-
-Recommendations are the consequence of understanding. They are NOT the starting point.
-
-## Primary User Personas
-SiteCheck is built for:
-* **Solo Founders / Indie Hackers**: Need affordable, actionable advice to optimize their landing pages without hiring an agency.
-* **SaaS Builders**: Need to reduce friction in their onboarding and trial sign-up flows.
-* **Portfolio Owners / Creators**: Want to look professional and build trust quickly.
-* **Agencies**: Need white-labeled initial audits to pitch redesigns to clients.
-* **Ecommerce Owners**: Need to fix checkout friction and optimize product page clarity.
-* **Nonprofits & Local Businesses**: Want their contact info and mission to be easily accessible.
-* **Students / Vibe Coders**: Need quick feedback on side projects to ensure they meet modern standards.
-
-## Success Metric
-The project succeeds if, after reading the report, the website owner clearly understands:
-* What is working
-* What is hurting the website
-* Why it matters
-* What should be improved first
-* How to verify the improvement
-
-The project does NOT succeed simply by generating a high quantity of recommendations.
-
-## Recommendation Principles
-If a recommendation cannot answer these six questions, it should not exist:
-1. What evidence produced this?
-2. Why is it a problem (or strength)?
-3. Why does it matter for THIS website?
-4. How does it affect the website's purpose?
-5. What is the highest impact fix?
-6. How can the owner measure success afterwards?
-
-## Project Rules
-* Never hallucinate evidence.
-* Never recommend something already present.
-* Never optimize for quantity over quality.
-* Every recommendation must be contextual.
-* Website purpose determines recommendation relevance.
-* Better to say "Insufficient evidence" than invent advice.
-* Trust is more valuable than quantity.
+## Core Principles
+1. **Deterministic core, zero LLM calls** in the audit pipeline.
+2. **Evidence before judgement** — separate observations, derivations, unknowns, and confirmed absences.
+3. **Never fabricate data** — failed measurements stay `unknown`/`unavailable`, never fake defaults.
+4. **Coverage ≠ Confidence** — low crawl coverage never yields a confident absence claim.
+5. **Traceability** — finding → rule ID/version → evidence → source page.
+6. **Honest passive security checks** — redact secret matches immediately; never store raw keys.
+7. **Server-side entitlements** — locked data never leaves the server.
+8. **Zero-budget discipline** — no paid service before revenue.

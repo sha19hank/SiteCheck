@@ -143,10 +143,10 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 |---|---|---|---|
 | **0** | P0.1 | Repository audit (read-only) | **DONE** |
 | **0** | P0.2 | URL/SSRF guard, disable ALL LLM calls, fix fake fallbacks/hardcoded passes, close paywall/PDF/webhook/RLS holes, JS-shell detection, tests + fixtures | **DONE** |
-| **1** | P1.1 | Postgres job queue + local background worker (atomic claim, heartbeat, retries, progress, recovery) | **IN PROGRESS** |
-| **1** | P1.2 | Check registry (~60 rules incl. passive vibe-coder exposure checks + copy-paste fix prompts), PSI mobile+desktop + CrUX, TLS/headers/DNS collectors, Finding contract, Site Health Score | Pending |
-| **1** | P1.3 | Restructure report to upgraded 3 free + 8 paid sections, server-side entitlement filter, live polling scan page, honest empty states | Pending |
-| **2** | P2.1 | Multi-page crawler (HTTP-first, Playwright fallback for JS shells, robots.txt, URL normalization, loop/trap caps, compact `audit_pages` storage) | Pending |
+| **1** | P1.1 | Postgres job queue + local background worker (atomic claim, heartbeat, retries, progress, recovery) | **DONE** |
+| **1** | P1.2 | Check registry (47 rules incl. passive vibe-coder exposure checks + copy-paste fix prompts), PSI mobile+desktop + CrUX, TLS/headers/DNS/robots collectors, Finding contract, Site Health Score | **DONE** |
+| **1** | P1.3 | Restructure report to upgraded 3 free + 8 paid sections, server-side entitlement filter, live polling scan page, honest empty states | **DONE** |
+| **2** | P2.1 | Multi-page crawler (HTTP-first, Playwright fallback for JS shells, robots.txt, URL normalization, loop/trap caps, compact `audit_pages` storage) | **NEXT** |
 | **2** | P2.2 | Site-wide checks (duplicates, broken links, orphans, depth, redirect chains, canonicals, sitemap) | Pending |
 | **2** | P2.3 | Comparison, verify-fix, scheduled re-crawls, alert emails | Pending |
 | **2** | P2.4 | Full PDF export (`@react-pdf/renderer` for zero-cost/portable export) + CSV + white-label | Pending |

@@ -90,3 +90,112 @@ export function filterConsultantReport(
     notRecommendedItems: undefined,
   };
 }
+
+export interface FreeQuickWinPreview {
+  id: string;
+  category: string;
+  level: "error" | "warning" | "notice";
+  status: "fail" | "warn";
+  title: string;
+  proofSnippet: string;
+  fixDirection: string;
+  ruleId: string;
+}
+
+/**
+ * Server-side entitlement filter for TechnicalHealthReport (P1.3).
+ *
+ * When unpaid:
+ *  - Exposes ONLY headline counts, category counts, SiteHealthScore, and
+ *    3 teaser quick wins (one-line fix direction only).
+ *  - Strips ALL full findings, affected URL lists, secret-exposure previews,
+ *    fix code guidance, and copy-paste fixPrompts.
+ */
+export function filterTechnicalHealth(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  report: Record<string, any> | null | undefined,
+  isPaid: boolean
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Record<string, any> | null {
+  if (!report) return null;
+  if (isPaid) return report;
+
+  const findings = Array.isArray(report.findings) ? report.findings : [];
+  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
+  const statusRank: Record<string, number> = { fail: 2, warn: 1 };
+
+  const actionable = findings
+    .filter((f: { status?: string }) => f.status === "fail" || f.status === "warn")
+    .slice()
+    .sort((a: { level?: string; status?: string }, b: { level?: string; status?: string }) => {
+      const ld = (levelRank[b.level || "notice"] ?? 0) - (levelRank[a.level || "notice"] ?? 0);
+      if (ld !== 0) return ld;
+      return (statusRank[b.status || "warn"] ?? 0) - (statusRank[a.status || "warn"] ?? 0);
+    });
+
+  const topQuickWins: FreeQuickWinPreview[] = actionable.slice(0, 3).map((f: Record<string, unknown>) => {
+    const rawObs = String(f.observation || "");
+    // Never leak redacted secret previews or specific JS bundle URLs in free preview
+    const safeProof = f.ruleId === "sec.exposed_secrets"
+      ? "Potential secret signature detected in public client code (unlock to see redacted details)."
+      : rawObs.slice(0, 140);
+    const rawFix = String(f.fix || "");
+    const firstSentence = rawFix.split(".")[0]?.trim() || rawFix;
+    return {
+      id: String(f.id || f.ruleId || ""),
+      category: String(f.category || "on_page"),
+      level: (f.level as "error" | "warning" | "notice") || "warning",
+      status: (f.status as "fail" | "warn") || "warn",
+      title: String(f.title || ""),
+      proofSnippet: safeProof,
+      fixDirection: firstSentence ? `${firstSentence}.` : "",
+      ruleId: String(f.ruleId || ""),
+    };
+  });
+
+  return {
+    ruleVersion: report.ruleVersion,
+    generatedAt: report.generatedAt,
+    siteHealthScore: report.siteHealthScore,
+    counts: report.counts,
+    byCategory: report.byCategory,
+    topQuickWins,
+    // Locked for free users — never serialized over the wire
+    findings: [],
+  };
+}
+
+/**
+ * Strips detailed PSI opportunities/error lists for unpaid users while keeping
+ * headline Lighthouse category scores visible in the free snapshot.
+ */
+export function filterPsiRich(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  psiRich: Record<string, any> | null | undefined,
+  isPaid: boolean
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Record<string, any> | null {
+  if (!psiRich) return null;
+  if (isPaid) return psiRich;
+
+  const stripStrategy = (s: Record<string, unknown> | undefined) => {
+    if (!s) return null;
+    return {
+      available: s.available,
+      strategy: s.strategy,
+      performanceScore: s.performanceScore,
+      accessibilityScore: s.accessibilityScore,
+      seoScore: s.seoScore,
+      bestPracticesScore: s.bestPracticesScore,
+      lcpSeconds: s.lcpSeconds,
+      cls: s.cls,
+      tbtMs: s.tbtMs,
+      topOpportunities: [],
+    };
+  };
+
+  return {
+    mobile: stripStrategy(psiRich.mobile),
+    desktop: stripStrategy(psiRich.desktop),
+  };
+}

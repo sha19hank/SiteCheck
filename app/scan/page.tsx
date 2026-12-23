@@ -49,7 +49,7 @@ function ScanContent() {
     advance();
   }, []);
 
-  // Kick off actual audit
+  // Kick off actual audit (supports real async job polling when queue returns 202)
   useEffect(() => {
     if (!url || hasFetched.current) return;
     hasFetched.current = true;
@@ -59,15 +59,75 @@ function ScanContent() {
       return;
     }
 
+    const stageToIndex: Record<string, number> = {
+      queued: 0,
+      validating: 0,
+      discovering: 1,
+      fetching: 2,
+      speed_tests: 1,
+      analyzing: 3,
+      scoring: 3,
+      saving: 4,
+      done: 5,
+    };
+
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const pollJob = (jobId: string, shareToken: string) => {
+      if (cancelled) return;
+      fetch(`/api/jobs/${jobId}`)
+        .then(r => r.json() as Promise<{
+          state?: string;
+          progress?: { stage?: string };
+          shareToken?: string | null;
+          error?: string | null;
+        }>)
+        .then(status => {
+          if (cancelled) return;
+          if (status.progress?.stage && status.progress.stage in stageToIndex) {
+            const idx = stageToIndex[status.progress.stage];
+            setCurrentStep(idx);
+            setCompleted(new Set(Array.from({ length: idx }, (_, i) => i)));
+          }
+          if (status.state === "completed") {
+            setCompleted(new Set([0, 1, 2, 3, 4]));
+            setCurrentStep(STEPS.length);
+            setTimeout(() => {
+              router.push(`/report/${status.shareToken || shareToken}`);
+            }, 400);
+            return;
+          }
+          if (status.state === "failed" || status.state === "cancelled") {
+            setError(status.error || "Audit failed. Please try again.");
+            return;
+          }
+          pollTimer = setTimeout(() => pollJob(jobId, shareToken), 1500);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            pollTimer = setTimeout(() => pollJob(jobId, shareToken), 2500);
+          }
+        });
+    };
+
     fetch("/api/audit", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ url }),
     })
-      .then(res => res.json() as Promise<AuditResponse & { error?: string }>)
-      .then(data => {
+      .then(async res => {
+        const data = await res.json() as AuditResponse & {
+          jobId?: string;
+          status?: string;
+          error?: string;
+        };
         if (data.error) throw new Error(data.error);
-        // Mark all steps complete
+        if (res.status === 202 && data.jobId && data.shareToken) {
+          pollJob(data.jobId, data.shareToken);
+          return;
+        }
+        // Sync fallback completed immediately
         setCompleted(new Set([0, 1, 2, 3, 4]));
         setCurrentStep(STEPS.length);
         setTimeout(() => {
@@ -75,8 +135,15 @@ function ScanContent() {
         }, 600);
       })
       .catch(err => {
-        setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+        }
       });
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
+    };
   }, [url, router]);
 
   if (error) {

@@ -1,79 +1,44 @@
-# System Architecture Guide
+# System Architecture (v3.1)
 
-This document exclusively explains the system flow, data flow, architecture diagrams, pipeline stages, and interaction between modules for the SiteCheck repository.
+This document reflects the **actual** repository architecture as of Sprint P1.2.
 
 ## High-Level Data Flow
 
-```mermaid
-graph TD
-    A[Frontend Client] -->|POST /api/audit| B(Next.js API Route)
-    B --> C{Cache Check (Supabase)}
-    C -->|Cached| D[Return Cached Report]
-    C -->|Not Cached| E[Run Audit Pipeline]
-    
-    E --> F[1. Data Collection Scrapers]
-    F --> G[2. Intelligence / Knowledge Models]
-    G --> H[3. Consultant Engine]
-    H --> I[4. Report Composer]
-    I --> J[Save to DB & Return]
+```text
+Web App (Next.js 15)
+  POST /api/audit (rate limit + assertSafeUrl SSRF check)
+    ├─ sync mode (legacy compat until P1.3 UI switches to polling)
+    └─ async=true → creates queued `audits` row + `jobs` row → returns 202
+        ↓
+Worker (worker/index.ts — laptop now, Oracle Cloud Arm later)
+  WorkerLoop claims job atomically via `claim_next_job()` RPC
+    → heartbeat lease + exponential backoff retry + crash recovery
+    → Collectors:
+        • HTTP-first safeFetch + Cheerio (headless Puppeteer only if JS shell)
+        • Headers & TLS certificate check
+        • DNS email trust (SPF / DMARC)
+        • robots.txt (incl. AI crawlers), sitemap.xml, llms.txt
+        • Passive public exposure scan (redacted secret patterns, .js.map, mixed content)
+        • Google PageSpeed Insights (mobile + desktop, 4 categories) + CrUX
+    → Deterministic Core:
+        • Structural Parser (2A) → StructuralFacts
+        • Website Understanding (2B) → WebsiteUnderstandingV2
+        • Evidence Engine (2C) → EvidenceGraph
+        • Technical Health Evaluator (P1.2) → Check Registry + Findings + Fix Prompts + Site Health Score
+    → Persist compact results to Postgres (`audits`, `evidence_graph`, `findings`, `site_health_score`)
+        ↓
+Web App Read Path
+  GET /api/jobs/[id]     → live progress polling
+  GET /api/audit/[id]    → server-side entitlement filter (lib/security/entitlements.ts)
+  GET /api/pdf/[id]      → 403 when unpaid; safe origin only
 ```
 
-## System Knowledge Graph (The Audit Lifecycle)
+## Key Security Modules
+- `lib/security/url-guard.ts` — blocks non-HTTP(S), non-standard ports, credentials, local/internal hostnames, private/reserved IPv4 & IPv6, numeric/hex IP tricks, DNS rebinding, and validates every redirect hop with timeout + 2 MB size cap.
+- `lib/security/entitlements.ts` — server-side stripping of locked sections/insights + constant-time `safeCompareSignatures`.
+- `lib/security/rate-limit.ts` — per-IP flood guard (backed by Postgres ledger in P3.1).
+- `supabase/migrations/008_fix_rls_security.sql` — locks `audits`, `payments`, `email_leads`, `user_profiles`, and `webhook_events` to `service_role`.
+- `supabase/migrations/009_jobs_queue.sql` — `jobs` table + race-free RPCs (`claim_next_job`, `complete_job`, `fail_job`).
 
-This section describes the complete, stage-by-stage lifecycle of a single website audit.
-
-### 1. Trigger
-*   **Input**: User enters a URL in the UI.
-*   **Action**: `POST /api/audit`
-*   **Files**: `app/api/audit/route.ts`
-
-### 2. Scraping & Data Collection
-*   **Input**: Normalized URL.
-*   **Action**: Concurrently fetches HTML and queries Google PageSpeed Insights.
-*   **Output**: `RawScrapedData`, `PageSpeedData`
-*   **Dependencies**: Cheerio, Google PSI API.
-*   **Files**: `lib/audit/scraper.ts`, `lib/audit/pagespeed.ts`
-
-### 3. Website Understanding
-*   **Input**: `RawScrapedData` (HTML text, meta tags).
-*   **Action**: Calls Gemini to semantically classify the website.
-*   **Output**: `WebsiteUnderstanding` (Business Model, Audience).
-*   **Dependencies**: `@google/genai`
-*   **Files**: `lib/audit/website-understanding/index.ts`
-
-### 4. Knowledge Models
-*   **Input**: `WebsiteUnderstanding.businessModel`
-*   **Action**: Loads the appropriate vertical-specific context block (e.g., SaaS expectations vs Ecommerce expectations).
-*   **Output**: `BusinessContext`
-*   **Files**: `lib/audit/consultant-engine/models/*`
-
-### 5. Consultant Engine (Deterministic Reasoning)
-*   **Input**: `RawScrapedData`, `PageSpeedData`, `BusinessContext`
-*   **Action**: A sequential chain of TypeScript engines evaluates the data against the knowledge models to find gaps, root causes, opportunities, and calculate revenue impact.
-*   **Output**: `ReasoningTraces` (A massive object containing all logical deductions).
-*   **Files**: `lib/audit/consultant-engine/engines/*`
-
-### 6. Validators
-*   **Input**: `ReasoningTraces`
-*   **Action**: Checks for logical contradictions and ensures sufficient evidence exists for the claims made. Drops low-confidence data.
-*   **Output**: Validated `ReasoningTraces`
-*   **Files**: `lib/audit/consultant-engine/validators/*`
-
-### 7. Report Composer
-*   **Input**: Validated `ReasoningTraces`, User `Plan` (Free/Pro).
-*   **Action**: Passes the traces into a Topological Registry of Section Generators (e.g., Executive Summary, Roadmap). Generators format the logic into renderable structures.
-*   **Output**: `ConsultantReport` (Array of `ReportSection` objects).
-*   **Files**: `lib/audit/consultant-engine/report-composer/*`
-
-### 8. Database Persistence
-*   **Input**: `ConsultantReport`
-*   **Action**: Saves the complete JSONB payload to PostgreSQL for caching and dashboard history.
-*   **Output**: `shareToken`
-*   **Dependencies**: Supabase.
-*   **Files**: `app/api/audit/route.ts`
-
-### 9. Frontend Rendering
-*   **Input**: `shareToken`
-*   **Action**: `GET /api/audit/[token]` retrieves the report. React components iterate over the `ReportSection` array to visually render metrics, timelines, and grids.
-*   **Dependencies**: Next.js App Router, Tailwind CSS.
-*   **Files**: `app/report/[token]/page.tsx`
+## Zero-LLM Policy
+No runtime file in `app/` or `lib/` calls any LLM API. `lib/audit/ai-report.ts`, `growth-engine`, and `consultant-engine` operate deterministically as temporary compatibility shims until replaced by the new Experience & Fix Playbook engines.

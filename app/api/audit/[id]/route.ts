@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { filterConsultantReport, filterSectionInsights } from "@/lib/security/entitlements";
+import {
+  filterConsultantReport,
+  filterSectionInsights,
+  filterTechnicalHealth,
+  filterPsiRich,
+} from "@/lib/security/entitlements";
 import type { PartialReport } from "@/types";
 
 export async function GET(
@@ -46,11 +51,55 @@ export async function GET(
     consultantReport: filterConsultantReport(data.consultant_report, isPaid) ?? undefined,
   };
 
+  const wu = data.website_understanding ?? null;
+  const understandingSummary = wu
+    ? {
+        websiteType: data.website_type || wu.websiteType || "unknown",
+        primaryGoal: wu.primaryGoal || "Unknown",
+        targetAudience: wu.targetAudience || "General Audience",
+        businessModel: wu.businessModel || "Unknown",
+        primaryCTA: wu.conversion?.primaryCTA ?? null,
+        journeyType: wu.userJourney?.journeyType ?? null,
+        journeySteps: Array.isArray(wu.userJourney?.steps)
+          ? wu.userJourney.steps.map((s: { label?: string }) => s.label).filter(Boolean).slice(0, 6)
+          : [],
+        confidence: typeof wu.confidence === "number" ? wu.confidence : (data.classification_confidence ?? 0),
+        userCorrectedType: wu.userCorrectedType ?? null,
+        userCorrectedGoal: wu.userCorrectedGoal ?? null,
+      }
+    : null;
+
   const response: any = {
     report,
     auditId:     data.id,
     shareToken:  data.share_token,
     screenshots: data.screenshot_data ?? null,
+    technicalHealth: filterTechnicalHealth(data.technical_health, isPaid),
+    psiRich: filterPsiRich(data.psi_rich, isPaid),
+    cruxData: isPaid ? (data.crux_data ?? null) : null,
+    understandingSummary,
+    scanScope: {
+      pagesDiscovered: data.pages_discovered ?? 1,
+      pagesCrawled: data.pages_crawled ?? 1,
+      pageLimit: data.page_limit ?? 1,
+      status: data.status ?? "completed",
+    },
+    evidenceSummary: isPaid && data.evidence_graph
+      ? {
+          totalEvidence: data.evidence_graph.metadata?.totalEvidence ?? 0,
+          coverage: data.evidence_graph.coverage ?? null,
+          sample: Array.isArray(data.evidence_graph.evidence)
+            ? data.evidence_graph.evidence.slice(0, 30).map((e: Record<string, unknown>) => ({
+                id: e.id,
+                category: e.category,
+                type: e.type,
+                title: e.title,
+                confidence: e.confidence,
+                sources: e.sources,
+              }))
+            : [],
+        }
+      : null,
   };
 
   if (process.env.NODE_ENV === "development") {

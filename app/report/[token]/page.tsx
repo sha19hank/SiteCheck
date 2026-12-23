@@ -20,6 +20,15 @@ import DynamicSectionRenderer from "@/components/report/v2/renderers/DynamicSect
 import { injectVirtualSections } from "@/components/report/v2/utils/v2-adapter";
 import PremiumUpgradeWall from "@/components/report/v2/PremiumUpgradeWall";
 import { REPORT_STRUCTURE } from "@/components/report/v2/utils/reportStructure";
+import ReportViewV3 from "@/components/report/v3/ReportViewV3";
+import type {
+  V3TechnicalHealth,
+  V3PsiRich,
+  V3CruxData,
+  V3UnderstandingSummary,
+  V3ScanScope,
+  V3EvidenceSummary,
+} from "@/components/report/v3/types";
 
 // ─── Share button ─────────────────────────────────────────────────────────────
 function ShareButton({ token }: { token: string }) {
@@ -558,6 +567,12 @@ function ReportContent() {
   const [justUnlocked, setJustUnlocked] = useState(false);
   const [debugData,    setDebugData]    = useState<any>(null);
   const [isPrintMode,  setIsPrintMode]  = useState(false);
+  const [technicalHealth, setTechnicalHealth] = useState<V3TechnicalHealth | null>(null);
+  const [psiRich, setPsiRich] = useState<V3PsiRich | null>(null);
+  const [cruxData, setCruxData] = useState<V3CruxData | null>(null);
+  const [understandingSummary, setUnderstandingSummary] = useState<V3UnderstandingSummary | null>(null);
+  const [scanScope, setScanScope] = useState<V3ScanScope | null>(null);
+  const [evidenceSummary, setEvidenceSummary] = useState<V3EvidenceSummary | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -572,6 +587,12 @@ function ReportContent() {
         auditId?: string;
         shareToken?: string;
         screenshots?: ScreenshotData;
+        technicalHealth?: V3TechnicalHealth | null;
+        psiRich?: V3PsiRich | null;
+        cruxData?: V3CruxData | null;
+        understandingSummary?: V3UnderstandingSummary | null;
+        scanScope?: V3ScanScope | null;
+        evidenceSummary?: V3EvidenceSummary | null;
         debugData?: any;
         error?: string;
       }>)
@@ -581,6 +602,12 @@ function ReportContent() {
         setAuditId(data.auditId ?? "");
         setShareToken(data.shareToken ?? token);
         if (data.screenshots) setScreenshots(data.screenshots);
+        if (data.technicalHealth) setTechnicalHealth(data.technicalHealth);
+        if (data.psiRich) setPsiRich(data.psiRich);
+        if (data.cruxData) setCruxData(data.cruxData);
+        if (data.understandingSummary) setUnderstandingSummary(data.understandingSummary);
+        if (data.scanScope) setScanScope(data.scanScope);
+        if (data.evidenceSummary) setEvidenceSummary(data.evidenceSummary);
         if (data.debugData) setDebugData(data.debugData);
       })
       .catch(() => setError("Failed to load report"))
@@ -619,6 +646,39 @@ function ReportContent() {
     report, auditId, shareToken, screenshots, showPayment, setShowPayment,
     justUnlocked, handleUnlockSuccess, isPrintMode, debugData, token: params.token
   };
+
+  if (technicalHealth) {
+    return (
+      <ReportViewV3
+        report={report}
+        auditId={auditId}
+        shareToken={shareToken}
+        technicalHealth={technicalHealth}
+        psiRich={psiRich}
+        cruxData={cruxData}
+        understandingSummary={understandingSummary}
+        scanScope={scanScope}
+        evidenceSummary={evidenceSummary}
+        showPayment={showPayment}
+        setShowPayment={setShowPayment}
+        justUnlocked={justUnlocked}
+        handleUnlockSuccess={handleUnlockSuccess}
+        isPrintMode={isPrintMode}
+        debugData={debugData}
+        topBarActions={
+          <>
+            <ShareButton token={shareToken} />
+            <PDFButton auditId={auditId} isPaid={report.isPaid} />
+            {!report.isPaid && (
+              <button onClick={() => setShowPayment(true)} className="btn-primary text-xs h-8 px-3">
+                Unlock full
+              </button>
+            )}
+          </>
+        }
+      />
+    );
+  }
 
   const hasV2 = report.consultantReport?.reportSections && report.consultantReport.reportSections.length > 0;
 

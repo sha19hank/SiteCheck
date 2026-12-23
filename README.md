@@ -1,64 +1,46 @@
 # SiteCheck
 
-SiteCheck is an AI-powered Website Growth Consultant. It analyzes business websites, understands their purpose and audience, and provides deterministic, evidence-backed recommendations to improve usability, trust, and conversion.
+SiteCheck is an **evidence-backed, multi-page website audit and improvement platform** built for **indie SaaS founders and vibe-coders**.
 
-## Product Vision
+It examines a website through **two lenses** — **Technical & Public Exposure Health** (measured facts) and **Experience** (purpose-aware UX interpretation) — and delivers one prioritized, traceable improvement plan with copy-paste fixes and coding-agent prompts.
 
-SiteCheck is **NOT** a generic business consultant. It is an **AI Website Growth Consultant.**
-We don't tell businesses how to price their products or run their sales teams. We tell them exactly what is causing friction on their website, why visitors are leaving, and how to fix it.
+> **Zero-LLM, Zero-Budget Core:** Every core engine runs deterministically in TypeScript with zero paid LLM API calls.
 
-Everything we recommend is backed by data.
+## Canonical Plan & Documentation
 
-## Features
+Start here: **[MASTER_PLAN_V3.md](./docs/MASTER_PLAN_V3.md)** (v3.1 — single source of truth).
 
-- **Semantic Website Understanding:** Uses AI to identify the website's business model, target audience, and primary goals.
-- **Deterministic Evaluation:** Maps raw scraped signals against vertical-specific knowledge models (e.g., SaaS vs Ecommerce expectations).
-- **Customer Journey Intelligence:** Identifies where the primary leak exists in the visitor journey (Arrival → Orient → Interest → Trust → Evaluate → Decide → Convert).
-- **Root Cause Analysis:** Groups isolated symptoms into underlying structural flaws.
-- **Cross-Page Coherence:** Detects broken promises and messaging drift between the homepage, pricing, and about pages.
+| Doc | Purpose |
+|---|---|
+| [MASTER_PLAN_V3.md](./docs/MASTER_PLAN_V3.md) | Canonical product, business, report, and sprint plan (v3.1) |
+| [01_CORE_PRODUCT_VISION.md](./docs/01_CORE_PRODUCT_VISION.md) | Two lenses, target users, core principles |
+| [02_SYSTEM_ARCHITECTURE.md](./docs/02_SYSTEM_ARCHITECTURE.md) | Actual pipeline, job queue, worker, and security layers |
+| [04_ENGINEERING_GUIDE.md](./docs/04_ENGINEERING_GUIDE.md) | Engineering rules, conventions, testing, and extension guide |
+| [05_ROADMAP.md](./docs/05_ROADMAP.md) | Pointer to the canonical roadmap in `MASTER_PLAN_V3.md` |
+| [06_DEPLOYMENT.md](./docs/06_DEPLOYMENT.md) | Local dev setup & future zero-budget deployment checklist |
+| [07_STRUCTURAL_PARSER.md](./docs/07_STRUCTURAL_PARSER.md) | Sprint 2A — Structural Parser |
+| [08_WEBSITE_UNDERSTANDING_ENGINE.md](./docs/08_WEBSITE_UNDERSTANDING_ENGINE.md) | Sprint 2B — Deterministic Website Understanding |
+| [09_EVIDENCE_ENGINE.md](./docs/09_EVIDENCE_ENGINE.md) | Sprint 2C — Evidence Engine |
 
-## Example Workflow
+## Architecture Summary
 
-1. User submits `https://example.com`.
-2. SiteCheck concurrently scrapes HTML and fetches Google PageSpeed metrics.
-3. The LLM classifies the site (e.g., "B2B SaaS targeting HR professionals").
-4. The Consultant Engine loads the "SaaS Knowledge Model".
-5. The Engine deterministically compares the scraped signals against expectations (e.g., "Missing clear pricing CTA").
-6. The Engine traces symptoms to root causes and calculates revenue impact.
-7. The Report Composer structures the findings into a consultant-grade report.
+- **Web App:** Next.js 15 App Router (server-side entitlement filtering, SSRF guards, rate limits)
+- **Database & Auth:** Supabase PostgreSQL (RLS hardened in `008_fix_rls_security.sql`)
+- **Background Worker:** Standalone Node worker (`worker/index.ts`) claiming jobs atomically from Postgres (`009_jobs_queue.sql`)
+- **Collection:** HTTP-first (`safeFetch` + Cheerio) with headless browser fallback only for JS shells, plus PageSpeed Insights, CrUX, headers/TLS, DNS, robots/sitemap, and passive public exposure checks
+- **Payments:** Razorpay (webhooks hardened with `timingSafeEqual` + idempotency table)
+- **Email:** Resend
 
-## High-Level Architecture
+## Local Development
 
-SiteCheck operates on a strict **Deterministic First, AI Second** philosophy. AI is only used to extract semantic context or generate human-readable prose. All evaluation logic, impact scoring, and recommendation generation happen in deterministic TypeScript engines.
+```bash
+cd sitecheck
+npm install
+cp .env.example .env.local   # fill Supabase & optional PSI keys (no LLM key required)
+npm test                     # runs unit tests with Node 22 built-in test runner
+npx tsc --noEmit             # TypeScript verification
+npm run dev                  # Next.js dev server
+npm run worker               # standalone background job worker
+```
 
-- **Frontend:** Next.js App Router, React Server Components.
-- **Backend:** Next.js API Routes.
-- **Database & Auth:** Supabase (PostgreSQL).
-- **AI:** Google Gemini.
-
-## Installation & Development Setup
-
-1. Clone the repository.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and populate keys (Supabase, Gemini, PageSpeed, Razorpay).
-4. Apply database migrations: `supabase db push`.
-5. Start the server: `npm run dev`.
-
-## Documentation Index
-
-For exhaustive documentation on how SiteCheck works and how to contribute, refer to the `/docs` directory:
-
-1. [Core Product Vision](./docs/01_CORE_PRODUCT_VISION.md) — Why are we building it?
-2. [System Architecture](./docs/02_SYSTEM_ARCHITECTURE.md) — How does data flow?
-3. [Reasoning Engine](./docs/03_REASONING_ENGINE.md) — How does the AI think?
-4. [Engineering Guide](./docs/04_ENGINEERING_GUIDE.md) — How do engineers work here?
-5. [Roadmap](./docs/05_ROADMAP.md) — Where is the project going?
-6. [Deployment](./docs/06_DEPLOYMENT.md) — How is it shipped?
-
-## Contribution
-
-Please read the [Engineering Guide](./docs/04_ENGINEERING_GUIDE.md) before submitting pull requests. All new rules or metrics must be deterministic and include validation steps to prevent hallucinations.
-
-## License
-
-[MIT License Placeholder]
+Apply Supabase migrations `001` through `009` in order before testing live queue/persistence flows.

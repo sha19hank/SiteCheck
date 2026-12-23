@@ -4,7 +4,12 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { normalizeUrl, extractDomain, generateShareToken } from "@/lib/utils";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/security/url-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
-import { filterConsultantReport, filterSectionInsights } from "@/lib/security/entitlements";
+import {
+  filterConsultantReport,
+  filterSectionInsights,
+  filterTechnicalHealth,
+  filterPsiRich,
+} from "@/lib/security/entitlements";
 import { SupabaseJobRepository } from "@/lib/jobs";
 import type { AuditResponse, PartialReport, AuditRecord } from "@/types";
 
@@ -208,6 +213,12 @@ export async function POST(req: NextRequest) {
         } : null,
         category_audit:            record.categoryAudit ?? null,
         website_understanding:     record.websiteUnderstanding ?? null,
+        evidence_graph:            record.evidenceGraph ?? null,
+        technical_health:          record.technicalHealth ?? null,
+        psi_rich:                  record.psiRich ?? null,
+        crux_data:                 record.cruxData ?? null,
+        site_health_score:         record.technicalHealth?.siteHealthScore?.score ?? null,
+        rule_version:              record.technicalHealth?.ruleVersion ?? null,
         growth_report:             record.growthReport ?? null,
         execution_timing:          record.executionTiming ?? null,
         ai_logs:                   record.aiLogs ?? null,
@@ -242,7 +253,9 @@ export async function POST(req: NextRequest) {
       auditId:       record.id,
       shareToken:    record.shareToken,
       partialReport: buildPartialReportFromRecord(record),
-    } satisfies AuditResponse);
+      technicalHealth: filterTechnicalHealth(record.technicalHealth, false),
+      psiRich: filterPsiRich(record.psiRich, false),
+    } satisfies AuditResponse & { technicalHealth?: unknown; psiRich?: unknown });
 
   } catch (err) {
     console.error("Audit error:", err);

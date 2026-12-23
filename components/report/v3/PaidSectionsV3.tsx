@@ -1,0 +1,369 @@
+"use client";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import type { PartialReport } from "@/types";
+import type {
+  V3TechnicalHealth,
+  V3PsiRich,
+  V3CruxData,
+  V3EvidenceSummary,
+  V3Finding,
+} from "./types";
+
+function statusPill(status: V3Finding["status"]): string {
+  if (status === "pass") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "fail") return "bg-rose-50 text-rose-700 border-rose-200";
+  if (status === "warn") return "bg-amber-50 text-amber-700 border-amber-200";
+  return "bg-slate-100 text-slate-500 border-slate-200";
+}
+
+function CopyPromptButton({ prompt }: { prompt: string }) {
+  const [copied, setCopied] = useState(false);
+  function copy() {
+    navigator.clipboard.writeText(prompt).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+  return (
+    <button
+      onClick={copy}
+      className={cn(
+        "text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors",
+        copied
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : "bg-slate-900 text-white border-slate-900 hover:bg-slate-800"
+      )}
+    >
+      {copied ? "Copied prompt!" : "Copy Fix Prompt"}
+    </button>
+  );
+}
+
+export function PaidSectionsV3({
+  report,
+  technicalHealth,
+  psiRich,
+  cruxData,
+  evidenceSummary,
+}: {
+  report: PartialReport;
+  technicalHealth: V3TechnicalHealth;
+  psiRich: V3PsiRich | null;
+  cruxData: V3CruxData | null;
+  evidenceSummary: V3EvidenceSummary | null;
+}) {
+  const [statusFilter, setStatusFilter] = useState<"all" | "fail" | "warn" | "pass" | "unknown">("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  const findings = technicalHealth.findings ?? [];
+  const securityFindings = findings.filter(f => f.category === "security_exposure" || f.category === "email_trust");
+  const categories = Array.from(new Set(findings.map(f => f.category))).sort();
+
+  const filteredFindings = findings.filter(f => {
+    if (statusFilter !== "all" && f.status !== statusFilter) return false;
+    if (categoryFilter !== "all" && f.category !== categoryFilter) return false;
+    return true;
+  });
+
+  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
+  const playbookItems = findings
+    .filter(f => f.status === "fail" || f.status === "warn")
+    .slice()
+    .sort((a, b) => (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0));
+
+  const rootCauses = report.consultantReport?.reasoningTraces?.rootCauses ?? [];
+  const todayItems = playbookItems.filter(f => f.level === "error");
+  const weekItems = playbookItems.filter(f => f.level === "warning");
+  const laterItems = playbookItems.filter(f => f.level === "notice");
+
+  return (
+    <div className="space-y-8">
+      {/* 4. What Changed & Progress */}
+      <section id="section-progress-diff" className="scroll-mt-28 card p-6 sm:p-8 space-y-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 4</p>
+          <h2 className="text-xl font-bold text-slate-900">What Changed & Progress</h2>
+        </div>
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600 leading-relaxed">
+          <strong className="text-slate-800">Baseline crawl recorded.</strong> Re-audit this site after applying fixes to compare Site Health Score, see Resolved / New / Regressed issues, and run one-click Verify Fix checks.
+        </div>
+      </section>
+
+      {/* 5. Security & Public Exposure Check */}
+      <section id="section-security-exposure" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-purple-600">Paid · Section 5</p>
+          <h2 className="text-xl font-bold text-slate-900">Security & Public Exposure Check</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Basic passive, read-only configuration and public exposure checks (HTML/JS bundles, headers, TLS, SPF/DMARC). Raw secret values are always redacted. This is not a penetration test.
+          </p>
+        </div>
+        <div className="space-y-3">
+          {securityFindings.map(f => (
+            <div key={f.id} className="rounded-xl border border-slate-200 p-4 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-900">{f.title}</span>
+                <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(f.status))}>
+                  {f.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">{f.observation}</p>
+              {(f.status === "fail" || f.status === "warn") && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="text-[11px] text-slate-500">{f.fix}</span>
+                  <CopyPromptButton prompt={f.fixPrompt} />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. Site Health & Multi-Page Audit */}
+      <section id="section-site-health" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 6</p>
+            <h2 className="text-xl font-bold text-slate-900">Site Health & Multi-Page Audit</h2>
+            <p className="text-xs text-slate-500 mt-1">{findings.length} versioned checks evaluated (v{technicalHealth.ruleVersion}).</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
+              className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            >
+              <option value="all">All statuses</option>
+              <option value="fail">Fail</option>
+              <option value="warn">Warn</option>
+              <option value="pass">Pass</option>
+              <option value="unknown">Not measured</option>
+            </select>
+            <select
+              value={categoryFilter}
+              onChange={e => setCategoryFilter(e.target.value)}
+              className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            >
+              <option value="all">All categories</option>
+              {categories.map(c => (
+                <option key={c} value={c}>{c.replace("_", " ")}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-400 uppercase tracking-wider text-[10px]">
+                <th className="py-2 pr-3">Status</th>
+                <th className="py-2 pr-3">Check</th>
+                <th className="py-2 pr-3">Category</th>
+                <th className="py-2 pr-3">Measured</th>
+                <th className="py-2">Pages</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredFindings.map(f => (
+                <tr key={f.id}>
+                  <td className="py-2.5 pr-3 whitespace-nowrap">
+                    <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(f.status))}>
+                      {f.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <p className="font-medium text-slate-900">{f.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{f.observation}</p>
+                  </td>
+                  <td className="py-2.5 pr-3 capitalize text-slate-600 whitespace-nowrap">{f.category.replace("_", " ")}</td>
+                  <td className="py-2.5 pr-3 text-slate-600 whitespace-nowrap">{f.measuredValue === null ? "—" : String(f.measuredValue)}</td>
+                  <td className="py-2.5 text-slate-600 whitespace-nowrap">{f.pagesAffected}/{f.pagesEvaluated || 1}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 7. Core Web Vitals & Speed Lab */}
+      <section id="section-speed-lab" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 7</p>
+          <h2 className="text-xl font-bold text-slate-900">Core Web Vitals & Speed Lab</h2>
+          <p className="text-xs text-slate-500 mt-1">Raw Lighthouse metrics (PageSpeed Insights) shown unchanged, plus CrUX real-user data where available.</p>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {(["mobile", "desktop"] as const).map(strategy => {
+            const s = psiRich?.[strategy];
+            return (
+              <div key={strategy} className="rounded-xl border border-slate-200 p-5 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 capitalize">Lighthouse — {strategy}</h3>
+                {!s?.available ? (
+                  <p className="text-xs text-slate-500">Not measured on this scan.</p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {[
+                      ["Perf", s.performanceScore],
+                      ["A11y", s.accessibilityScore],
+                      ["SEO", s.seoScore],
+                      ["Best Pr.", s.bestPracticesScore],
+                      ["LCP", s.lcpSeconds !== null && s.lcpSeconds !== undefined ? `${s.lcpSeconds}s` : "—"],
+                      ["CLS", s.cls ?? "—"],
+                      ["TBT", s.tbtMs !== null && s.tbtMs !== undefined ? `${Math.round(s.tbtMs)}ms` : "—"],
+                      ["FCP", s.fcpSeconds !== null && s.fcpSeconds !== undefined ? `${s.fcpSeconds}s` : "—"],
+                      ["Weight", s.totalByteWeightKb ? `${Math.round(s.totalByteWeightKb)} KB` : "—"],
+                    ].map(([label, val]) => (
+                      <div key={String(label)} className="bg-slate-50 rounded-lg p-2">
+                        <p className="text-[10px] text-slate-400 uppercase">{label}</p>
+                        <p className="font-bold text-slate-900">{val ?? "—"}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600">
+          <strong className="text-slate-800">CrUX Real-User Data (Field):</strong>{" "}
+          {cruxData?.available
+            ? `LCP p75: ${cruxData.lcpMs.p75 ?? "—"}ms (${cruxData.lcpMs.category ?? "—"}) · INP p75: ${cruxData.inpMs.p75 ?? "—"}ms (${cruxData.inpMs.category ?? "—"}) · CLS p75: ${cruxData.cls.p75 ?? "—"} (${cruxData.cls.category ?? "—"})`
+            : `Not available (${cruxData?.error || "insufficient real-user traffic"}).`}
+        </div>
+      </section>
+
+      {/* 8. Experience & Conversion Diagnosis */}
+      <section id="section-experience-diagnosis" className="scroll-mt-28 card p-6 sm:p-8 space-y-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 8</p>
+          <h2 className="text-xl font-bold text-slate-900">Experience & Conversion Diagnosis</h2>
+        </div>
+        {rootCauses.length > 0 ? (
+          <div className="space-y-3">
+            {rootCauses.map((rc: { title?: string; description?: string; affectedAreas?: string[] }, i: number) => (
+              <div key={i} className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-sm font-semibold text-slate-900">{rc.title || `Root Cause ${i + 1}`}</h3>
+                <p className="text-xs text-slate-600 mt-1">{rc.description}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-600">
+            No systemic experience root causes reached sufficient evidence confidence in this single-page scan. Full purpose-aware UX diagnosis expands in Phase 5.
+          </p>
+        )}
+      </section>
+
+      {/* 9. Prioritized Fix Playbook & Copy-Paste Fix Prompts */}
+      <section id="section-fix-playbook" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-brand-600">Paid · Section 9 · Hero Deliverable</p>
+          <h2 className="text-xl font-bold text-slate-900">Prioritized Fix Playbook & Copy-Paste Prompts</h2>
+          <p className="text-xs text-slate-500 mt-1">Paste any prompt straight into Cursor, Codex, or send to your developer — zero fluff.</p>
+        </div>
+
+        {playbookItems.length === 0 ? (
+          <p className="text-sm text-emerald-700">All evaluated checks passed!</p>
+        ) : (
+          <div className="space-y-4">
+            {playbookItems.map((f, idx) => (
+              <div key={f.id} id={`playbook-${f.ruleId}`} className="rounded-xl border border-slate-200 p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">#{idx + 1} · {f.level} · {f.ruleId}</span>
+                    <h3 className="text-sm font-bold text-slate-900 mt-0.5">{f.title}</h3>
+                  </div>
+                  <CopyPromptButton prompt={f.fixPrompt} />
+                </div>
+                <p className="text-xs text-slate-600"><strong className="text-slate-800">Why:</strong> {f.whyItMatters}</p>
+                <p className="text-xs text-slate-600"><strong className="text-slate-800">How:</strong> {f.fix}</p>
+                <p className="text-[11px] text-slate-500"><strong>Verify:</strong> {f.howToVerify}</p>
+                {f.affectedUrls.length > 0 && (
+                  <p className="text-[11px] text-slate-400 truncate"><strong>Affected:</strong> {f.affectedUrls.slice(0, 3).join(", ")}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 10. Implementation Roadmap & Fix Tracker (references ONLY — zero duplication!) */}
+      <section id="section-implementation-roadmap" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 10</p>
+          <h2 className="text-xl font-bold text-slate-900">Implementation Roadmap & Fix Tracker</h2>
+          <p className="text-xs text-slate-500 mt-1">References the same playbook items sequenced by priority.</p>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          {[
+            { label: "Fix Today (Errors)", items: todayItems, tone: "border-rose-200 bg-rose-50/40" },
+            { label: "This Week (Warnings)", items: weekItems, tone: "border-amber-200 bg-amber-50/40" },
+            { label: "Next Sprint (Notices)", items: laterItems, tone: "border-slate-200 bg-slate-50/60" },
+          ].map(bucket => (
+            <div key={bucket.label} className={cn("rounded-xl border p-4 space-y-2", bucket.tone)}>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">{bucket.label} ({bucket.items.length})</h3>
+              {bucket.items.length === 0 ? (
+                <p className="text-xs text-slate-400">None in this bucket.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {bucket.items.map(item => (
+                    <li key={item.id}>
+                      <a href={`#playbook-${item.ruleId}`} className="text-xs text-slate-700 hover:text-brand-700 underline underline-offset-2">
+                        {item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 11. Technical Appendix, Score Math & Evidence */}
+      <section id="section-technical-appendix" className="scroll-mt-28 card p-6 sm:p-8 space-y-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 11</p>
+          <h2 className="text-xl font-bold text-slate-900">Technical Appendix, Score Math & Evidence</h2>
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+            <p className="text-slate-400 uppercase text-[10px]">Rule Version</p>
+            <p className="font-bold text-slate-900 mt-0.5">{technicalHealth.ruleVersion}</p>
+          </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+            <p className="text-slate-400 uppercase text-[10px]">Weighted Coverage</p>
+            <p className="font-bold text-slate-900 mt-0.5">
+              {technicalHealth.siteHealthScore.evaluatedWeight} / {technicalHealth.siteHealthScore.totalWeight} ({Math.round(technicalHealth.siteHealthScore.coverageRatio * 100)}%)
+            </p>
+          </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+            <p className="text-slate-400 uppercase text-[10px]">Formula Weights</p>
+            <p className="font-bold text-slate-900 mt-0.5">Error 5 · Warning 2 · Notice 0</p>
+          </div>
+        </div>
+
+        {evidenceSummary && (
+          <div className="pt-2 space-y-2">
+            <p className="text-xs font-semibold text-slate-700">
+              Evidence Graph ({evidenceSummary.totalEvidence} objective observations)
+            </p>
+            <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 text-[11px]">
+              {evidenceSummary.sample.map(ev => (
+                <div key={ev.id} className="px-3 py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-700">{ev.title}</span>
+                  <span className="text-slate-400 font-mono shrink-0">{ev.category}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
