@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { safeCompareSignatures } from "@/lib/security/entitlements";
+import { resolveSubscriptionTransition } from "@/lib/billing/subscriptions";
+import type { SubscriptionStatus } from "@/lib/billing/subscriptions";
 import crypto from "crypto";
 import type { SectionInsight } from "@/types";
 
@@ -33,7 +35,21 @@ export async function POST(req: NextRequest) {
             order_id: string;
             amount?: number;
             currency?: string;
-            notes?: { auditId?: string };
+            notes?: { auditId?: string; userId?: string; planId?: string; interval?: string };
+          };
+        };
+        subscription?: {
+          entity: {
+            id: string;
+            status?: string;
+            current_start?: number;
+            current_end?: number;
+            notes?: { userId?: string; planId?: string };
+          };
+        };
+        refund?: {
+          entity: {
+            payment_id: string;
           };
         };
       };
@@ -58,12 +74,9 @@ export async function POST(req: NextRequest) {
       // Resolve order record on the server — never trust arbitrary client notes alone
       const { data: existingPayment } = await supabase
         .from("payments")
-        .select("id, audit_id, amount_paise, status")
+        .select("id, audit_id, user_id, plan, amount_paise, status")
         .eq("provider_id", payment.order_id)
         .single();
-
-      const auditId = existingPayment?.audit_id || payment.notes?.auditId;
-      if (!auditId) return NextResponse.json({ ok: true });
 
       if (
         existingPayment &&
@@ -77,6 +90,55 @@ export async function POST(req: NextRequest) {
       if (existingPayment?.status === "paid") {
         return NextResponse.json({ ok: true, alreadyProcessed: true });
       }
+
+      // One-time subscription pass order (e.g., Agency annual ₹34,990 > RBI ₹15k e-mandate limit)
+      if (
+        existingPayment &&
+        !existingPayment.audit_id &&
+        existingPayment.user_id &&
+        ["starter", "pro", "agency"].includes(existingPayment.plan)
+      ) {
+        const now = new Date();
+        const periodEnd = new Date(now);
+        const interval = payment.notes?.interval === "monthly" ? "monthly" : "annual";
+        if (interval === "annual") periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+        else periodEnd.setMonth(periodEnd.getMonth() + 1);
+
+        const { data: subRow } = await supabase
+          .from("subscriptions")
+          .insert({
+            user_id: existingPayment.user_id,
+            plan: existingPayment.plan,
+            interval,
+            status: "active",
+            gateway: "razorpay",
+            gateway_subscription_id: payment.id,
+            current_period_start: now.toISOString(),
+            current_period_end: periodEnd.toISOString(),
+            cancel_at_period_end: true,
+          })
+          .select("id")
+          .single();
+
+        await supabase
+          .from("payments")
+          .update({
+            status: "paid",
+            provider_id: payment.id,
+            subscription_id: subRow?.id ?? null,
+          })
+          .eq("id", existingPayment.id);
+
+        await supabase
+          .from("user_profiles")
+          .update({ plan: existingPayment.plan, updated_at: now.toISOString() })
+          .eq("id", existingPayment.user_id);
+
+        return NextResponse.json({ ok: true, planActivated: existingPayment.plan });
+      }
+
+      const auditId = existingPayment?.audit_id || payment.notes?.auditId;
+      if (!auditId) return NextResponse.json({ ok: true });
 
       await supabase.from("audits").update({ is_paid: true }).eq("id", auditId);
       await supabase.from("payments")
@@ -117,6 +179,67 @@ export async function POST(req: NextRequest) {
             createdAt: new Date().toISOString(),
           }, audit.share_token)
         );
+      }
+    }
+
+    if (event.event === "payment.failed" && event.payload.payment?.entity) {
+      const payment = event.payload.payment.entity;
+      await supabase
+        .from("payments")
+        .update({ status: "failed" })
+        .eq("provider_id", payment.order_id)
+        .neq("status", "paid");
+    }
+
+    if (event.event === "refund.processed" && event.payload.refund?.entity) {
+      const refundPaymentId = event.payload.refund.entity.payment_id;
+      await supabase
+        .from("payments")
+        .update({ status: "refunded" })
+        .eq("provider_id", refundPaymentId);
+    }
+
+    if (event.event.startsWith("subscription.") && event.payload.subscription?.entity) {
+      const subEntity = event.payload.subscription.entity;
+      const { data: subRow } = await supabase
+        .from("subscriptions")
+        .select("id, user_id, plan, status")
+        .eq("gateway_subscription_id", subEntity.id)
+        .single();
+
+      if (subRow) {
+        const transition = resolveSubscriptionTransition(
+          subRow.status as SubscriptionStatus,
+          event.event
+        );
+        if (transition?.shouldApply) {
+          await supabase
+            .from("subscriptions")
+            .update({
+              status: transition.nextStatus,
+              current_period_start: subEntity.current_start
+                ? new Date(subEntity.current_start * 1000).toISOString()
+                : undefined,
+              current_period_end: subEntity.current_end
+                ? new Date(subEntity.current_end * 1000).toISOString()
+                : undefined,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", subRow.id);
+
+          if (transition.profilePlanAction === "grant") {
+            await supabase
+              .from("user_profiles")
+              .update({ plan: subRow.plan, updated_at: new Date().toISOString() })
+              .eq("id", subRow.user_id);
+          } else if (transition.profilePlanAction === "revoke") {
+            // Note: previously unlocked reports remain readable (audits.is_paid untouched).
+            await supabase
+              .from("user_profiles")
+              .update({ plan: "free", updated_at: new Date().toISOString() })
+              .eq("id", subRow.user_id);
+          }
+        }
       }
     }
 

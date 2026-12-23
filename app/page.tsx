@@ -357,6 +357,8 @@ export default function HomePage() {
             © {new Date().getFullYear()} SiteCheck. Built for non-technical business owners.
           </p>
           <div className="flex items-center gap-4">
+            <Link href="/pricing" className="text-xs text-surface-400 hover:text-surface-700 transition-colors">Pricing</Link>
+            <Link href="/refund"  className="text-xs text-surface-400 hover:text-surface-700 transition-colors">Refunds</Link>
             <Link href="/privacy" className="text-xs text-surface-400 hover:text-surface-700 transition-colors">Privacy</Link>
             <Link href="/terms"   className="text-xs text-surface-400 hover:text-surface-700 transition-colors">Terms</Link>
           </div>
