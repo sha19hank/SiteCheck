@@ -232,6 +232,41 @@ export async function sendRunAnotherAuditEmail(to: string, domain: string) {
   });
 }
 
+// ─── Email 5: Scheduled re-crawl regression alert ────────────────────────────
+export async function sendCrawlAlertEmail(
+  to: string,
+  domain: string,
+  shareToken: string,
+  summary: {
+    scoreDelta: number | null;
+    newErrors: string[];
+    regressed: string[];
+    resolvedCount: number;
+  }
+) {
+  const reportUrl = `${APP_URL}/report/${shareToken}`;
+  const items = [
+    ...summary.newErrors.map(t => `<li style="margin-bottom:6px;color:#b91c1c;"><strong>New error:</strong> ${t}</li>`),
+    ...summary.regressed.map(t => `<li style="margin-bottom:6px;color:#b45309;"><strong>Regressed:</strong> ${t}</li>`),
+  ].join("");
+
+  const html = base(`
+    <h1>New issues detected on ${domain}</h1>
+    <p>Your scheduled SiteCheck re-crawl found changes worth reviewing.</p>
+    ${summary.scoreDelta !== null ? `<p style="font-size:14px;"><strong>Site Health Score change:</strong> ${summary.scoreDelta >= 0 ? "+" : ""}${summary.scoreDelta} points</p>` : ""}
+    <ul style="padding-left:20px;font-size:14px;margin:12px 0 18px;">${items}</ul>
+    ${summary.resolvedCount > 0 ? `<p style="font-size:13px;color:#047857;">Good news: ${summary.resolvedCount} previous issue(s) were verified fixed.</p>` : ""}
+    <a href="${reportUrl}" class="btn">Open diff report →</a>
+  `);
+
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `SiteCheck alert for ${domain}: ${summary.newErrors.length + summary.regressed.length} issue(s) need attention`,
+    html,
+  });
+}
+
 // ─── Send safely (never throw) ────────────────────────────────────────────────
 export async function sendEmailSafe(fn: () => Promise<void>): Promise<void> {
   try {

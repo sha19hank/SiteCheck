@@ -174,6 +174,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
             {canViewPaid && (
               <PaidSectionsV3
                 report={report}
+                auditId={auditId}
                 technicalHealth={technicalHealth}
                 psiRich={psiRich}
                 cruxData={cruxData}

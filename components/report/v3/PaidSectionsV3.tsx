@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PartialReport } from "@/types";
+import type { CrawlDiffResult } from "@/lib/audit/monitoring/diff";
 import type {
   V3TechnicalHealth,
   V3PsiRich,
@@ -43,6 +44,7 @@ function CopyPromptButton({ prompt }: { prompt: string }) {
 
 export function PaidSectionsV3({
   report,
+  auditId,
   technicalHealth,
   psiRich,
   cruxData,
@@ -50,6 +52,7 @@ export function PaidSectionsV3({
   pages = [],
 }: {
   report: PartialReport;
+  auditId?: string;
   technicalHealth: V3TechnicalHealth;
   psiRich: V3PsiRich | null;
   cruxData: V3CruxData | null;
@@ -59,6 +62,36 @@ export function PaidSectionsV3({
   const [statusFilter, setStatusFilter] = useState<"all" | "fail" | "warn" | "pass" | "unknown">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [section6Tab, setSection6Tab] = useState<"checks" | "pages">("checks");
+  const [diff, setDiff] = useState<CrawlDiffResult | null>(null);
+  const [verifyStatus, setVerifyStatus] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!report.domain) return;
+    fetch(`/api/compare?domain=${encodeURIComponent(report.domain)}`)
+      .then(r => r.json() as Promise<{ technicalDiff?: CrawlDiffResult | null }>)
+      .then(data => {
+        if (data.technicalDiff) setDiff(data.technicalDiff);
+      })
+      .catch(() => { /* non-fatal */ });
+  }, [report.domain]);
+
+  async function triggerVerifyFix(f: V3Finding) {
+    if (!auditId) return;
+    setVerifyStatus(prev => ({ ...prev, [f.ruleId]: "queueing" }));
+    try {
+      const res = await fetch(`/api/audit/${auditId}/verify-fix`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ruleId: f.ruleId, affectedUrls: f.affectedUrls }),
+      });
+      setVerifyStatus(prev => ({
+        ...prev,
+        [f.ruleId]: res.ok ? "queued" : "error",
+      }));
+    } catch {
+      setVerifyStatus(prev => ({ ...prev, [f.ruleId]: "error" }));
+    }
+  }
 
   const findings = technicalHealth.findings ?? [];
   const securityFindings = findings.filter(f => f.category === "security_exposure" || f.category === "email_trust");
@@ -89,9 +122,46 @@ export function PaidSectionsV3({
           <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 4</p>
           <h2 className="text-xl font-bold text-slate-900">What Changed & Progress</h2>
         </div>
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600 leading-relaxed">
-          <strong className="text-slate-800">Baseline crawl recorded.</strong> Re-audit this site after applying fixes to compare Site Health Score, see Resolved / New / Regressed issues, and run one-click Verify Fix checks.
-        </div>
+        {!diff ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600 leading-relaxed">
+            <strong className="text-slate-800">Baseline crawl recorded.</strong> Re-audit this site after applying fixes to compare Site Health Score, see Resolved / New / Regressed issues, and verify fixes.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {diff.ruleVersionChanged && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+                Rule version changed (v{diff.previousRuleVersion} → v{diff.currentRuleVersion}). Score delta is not directly comparable.
+              </div>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+                <p className="text-[10px] font-semibold uppercase text-emerald-700">Resolved</p>
+                <p className="text-xl font-bold text-emerald-800">{diff.summary.resolvedCount}</p>
+              </div>
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3">
+                <p className="text-[10px] font-semibold uppercase text-rose-700">New</p>
+                <p className="text-xl font-bold text-rose-800">{diff.summary.newCount}</p>
+              </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+                <p className="text-[10px] font-semibold uppercase text-amber-700">Regressed</p>
+                <p className="text-xl font-bold text-amber-800">{diff.summary.regressedCount}</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <p className="text-[10px] font-semibold uppercase text-slate-600">Persistent</p>
+                <p className="text-xl font-bold text-slate-800">{diff.summary.persistentCount}</p>
+              </div>
+              <div className="rounded-xl bg-purple-50 border border-purple-200 p-3">
+                <p className="text-[10px] font-semibold uppercase text-purple-700">Unverified</p>
+                <p className="text-xl font-bold text-purple-800">{diff.summary.unverifiedCount}</p>
+              </div>
+            </div>
+            {diff.summary.unverifiedCount > 0 && (
+              <p className="text-[11px] text-purple-700">
+                Unverified checks could not be measured on the latest scan (timeout or unavailable) — they are never counted as fixed.
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 5. Security & Public Exposure Check */}
@@ -116,7 +186,22 @@ export function PaidSectionsV3({
               {(f.status === "fail" || f.status === "warn") && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                   <span className="text-[11px] text-slate-500">{f.fix}</span>
-                  <CopyPromptButton prompt={f.fixPrompt} />
+                  <div className="flex items-center gap-2">
+                    {auditId && (
+                      <button
+                        onClick={() => triggerVerifyFix(f)}
+                        disabled={verifyStatus[f.ruleId] === "queueing" || verifyStatus[f.ruleId] === "queued"}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        {verifyStatus[f.ruleId] === "queued"
+                          ? "Verify queued"
+                          : verifyStatus[f.ruleId] === "error"
+                          ? "Retry verify"
+                          : "Verify Fix"}
+                      </button>
+                    )}
+                    <CopyPromptButton prompt={f.fixPrompt} />
+                  </div>
                 </div>
               )}
             </div>
@@ -348,7 +433,22 @@ export function PaidSectionsV3({
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">#{idx + 1} · {f.level} · {f.ruleId}</span>
                     <h3 className="text-sm font-bold text-slate-900 mt-0.5">{f.title}</h3>
                   </div>
-                  <CopyPromptButton prompt={f.fixPrompt} />
+                  <div className="flex items-center gap-2">
+                    {auditId && (
+                      <button
+                        onClick={() => triggerVerifyFix(f)}
+                        disabled={verifyStatus[f.ruleId] === "queueing" || verifyStatus[f.ruleId] === "queued"}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        {verifyStatus[f.ruleId] === "queued"
+                          ? "Verify queued"
+                          : verifyStatus[f.ruleId] === "error"
+                          ? "Retry verify"
+                          : "Verify Fix"}
+                      </button>
+                    )}
+                    <CopyPromptButton prompt={f.fixPrompt} />
+                  </div>
                 </div>
                 <p className="text-xs text-slate-600"><strong className="text-slate-800">Why:</strong> {f.whyItMatters}</p>
                 <p className="text-xs text-slate-600"><strong className="text-slate-800">How:</strong> {f.fix}</p>

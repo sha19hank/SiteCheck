@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { diffTechnicalHealth } from "@/lib/audit/monitoring";
 import type { ComparisonResult } from "@/types";
 
 export async function GET(req: NextRequest) {
@@ -17,28 +18,35 @@ export async function GET(req: NextRequest) {
   // If specific IDs provided
   if (currentId && prevId) {
     const [{ data: current }, { data: previous }] = await Promise.all([
-      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at").eq("id", currentId).single(),
-      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at").eq("id", prevId).single(),
+      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid").eq("id", currentId).single(),
+      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid").eq("id", prevId).single(),
     ]);
 
     if (!current || !previous) {
       return NextResponse.json({ error: "One or both audits not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ comparison: buildComparison(current, previous) });
+    const technicalDiff =
+      current.is_paid && current.technical_health && previous.technical_health
+        ? diffTechnicalHealth(previous.technical_health, current.technical_health)
+        : null;
+
+    return NextResponse.json({ comparison: buildComparison(current, previous), technicalDiff });
   }
 
   // Find last two audits for the domain
   const { data: audits } = await supabase
     .from("audits")
-    .select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,share_token")
+    .select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,share_token,technical_health,is_paid")
     .eq("domain", domain!)
+    .eq("status", "completed")
     .order("created_at", { ascending: false })
     .limit(10);
 
   if (!audits || audits.length < 2) {
     return NextResponse.json({
       comparison:  null,
+      technicalDiff: null,
       auditCount:  audits?.length ?? 0,
       message:     audits && audits.length === 1
         ? "Only one audit found — run another audit after making changes to compare"
@@ -52,9 +60,14 @@ export async function GET(req: NextRequest) {
 
   const current  = audits[0];
   const previous = audits[1];
+  const technicalDiff =
+    current.is_paid && current.technical_health && previous.technical_health
+      ? diffTechnicalHealth(previous.technical_health, current.technical_health)
+      : null;
 
   return NextResponse.json({
     comparison:  buildComparison(current, previous),
+    technicalDiff,
     recentAudits: audits.slice(0, 5).map(a => ({
       id: a.id, shareToken: a.share_token, date: a.created_at,
       overall: a.score_overall,
