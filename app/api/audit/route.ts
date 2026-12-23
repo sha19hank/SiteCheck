@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runAudit } from "@/lib/audit";
 import { createServiceClient } from "@/lib/supabase/server";
-import { normalizeUrl, extractDomain } from "@/lib/utils";
+import { normalizeUrl, extractDomain, generateShareToken } from "@/lib/utils";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/security/url-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { filterConsultantReport, filterSectionInsights } from "@/lib/security/entitlements";
+import { SupabaseJobRepository } from "@/lib/jobs";
 import type { AuditResponse, PartialReport, AuditRecord } from "@/types";
 
 export const maxDuration = 60;
@@ -21,8 +22,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json() as { url?: string; email?: string };
-    const { url: rawUrl, email } = body;
+    const body = await req.json() as { url?: string; email?: string; async?: boolean; pageLimit?: number };
+    const { url: rawUrl, email, async: asyncFlag, pageLimit } = body;
+    const isAsync = asyncFlag === true || req.nextUrl.searchParams.get("async") === "true";
 
     if (!rawUrl || typeof rawUrl !== "string") {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
@@ -83,7 +85,58 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Run audit
+    // Async queue mode (Sprint P1.1): create queued audit + job row and return 202
+    if (isAsync && supabase) {
+      const auditId = crypto.randomUUID();
+      const shareToken = generateShareToken();
+      const safePageLimit = Math.max(1, Math.min(25, Number(pageLimit) || 1));
+
+      const { error: auditInsertErr } = await supabase.from("audits").insert({
+        id: auditId,
+        user_id: userId,
+        url,
+        domain,
+        share_token: shareToken,
+        is_public: true,
+        is_paid: false,
+        status: "queued",
+        page_limit: safePageLimit,
+        pages_discovered: 0,
+        pages_crawled: 0,
+      });
+
+      if (auditInsertErr) {
+        throw new Error(`Failed to queue audit: ${auditInsertErr.message}`);
+      }
+
+      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        try {
+          await supabase.from("email_leads").upsert(
+            { email, audit_id: auditId, source: "free_report_gate" },
+            { onConflict: "email" }
+          );
+        } catch { /* non-fatal */ }
+      }
+
+      const repo = new SupabaseJobRepository(supabase);
+      const job = await repo.enqueue({
+        auditId,
+        kind: "audit",
+        payload: { url, domain, pageLimit: safePageLimit, email },
+      });
+
+      return NextResponse.json(
+        {
+          jobId: job.id,
+          auditId,
+          shareToken,
+          status: "queued",
+        },
+        { status: 202 }
+      );
+    }
+
+    // Run audit (sync mode kept for backwards compatibility until P1.3 switches UI to polling)
     console.error(">>> [DEBUG] Starting runAudit for:", url);
     const record = await runAudit({ url });
     console.error(">>> [DEBUG] Generated audit token:", record.shareToken);

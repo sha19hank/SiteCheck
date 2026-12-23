@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "worker": "npx tsx worker/index.ts"
   },
   "dependencies": {
     "@google/genai": "^2.7.0",

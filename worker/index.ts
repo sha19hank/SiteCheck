@@ -1,0 +1,173 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// SiteCheck Background Worker (Sprint P1.1)
+//
+// Runs on your laptop during development and on Oracle Cloud Always Free later.
+// Connects outbound to Supabase Postgres — no inbound ports required.
+//
+// Usage: npm run worker   (uses `npx tsx worker/index.ts` for `@/` path aliases)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import os from "node:os";
+import fs from "node:fs";
+import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { runAudit } from "../lib/audit";
+import { SupabaseJobRepository, WorkerLoop } from "../lib/jobs";
+import { assertSafeUrl } from "../lib/security/url-guard";
+
+// Minimal .env.local loader for standalone CLI execution (no dotenv dep needed)
+function loadEnvFile(filename: string): void {
+  const fullPath = path.resolve(process.cwd(), filename);
+  if (!fs.existsSync(fullPath)) return;
+  const content = fs.readFileSync(fullPath, "utf8");
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFile(".env.local");
+loadEnvFile(".env");
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!SUPABASE_URL || !SERVICE_KEY) {
+  console.error("[worker] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.");
+  process.exit(1);
+}
+
+const workerId = process.env.WORKER_ID || `${os.hostname()}-${process.pid}`;
+const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const repo = new SupabaseJobRepository(supabase);
+
+const loop = new WorkerLoop(
+  repo,
+  async (job, reportProgress) => {
+    const { url } = job.payload;
+
+    await reportProgress({
+      stage: "validating",
+      message: "Validating URL safety",
+      current: 0,
+      total: 4,
+    });
+    await assertSafeUrl(url);
+
+    if (job.auditId) {
+      await supabase
+        .from("audits")
+        .update({ status: "running" })
+        .eq("id", job.auditId);
+    }
+
+    await reportProgress({
+      stage: "fetching",
+      message: "Fetching page and running speed checks",
+      current: 1,
+      total: 4,
+    });
+
+    const record = await runAudit({ url });
+
+    await reportProgress({
+      stage: "saving",
+      message: "Saving audit results and evidence graph",
+      current: 3,
+      total: 4,
+    });
+
+    if (job.auditId) {
+      const { error: updateError } = await supabase
+        .from("audits")
+        .update({
+          status: "completed",
+          url: record.url,
+          domain: record.domain,
+          score_overall: record.scores.overall,
+          score_performance: record.scores.performance.score,
+          score_trust: record.scores.trust.score,
+          score_clarity: record.scores.clarity.score,
+          score_conversion: record.scores.conversion.score,
+          scores: record.scores,
+          scraped_data: record.scrapedData,
+          pagespeed_data: record.pageSpeedData,
+          ai_report: record.aiReport,
+          website_type: record.classification?.websiteType ?? "unknown",
+          classification_confidence: record.classification?.confidence ?? 0,
+          classification_scores: record.classification?.categoryScores ?? null,
+          classification_reasoning: record.classification
+            ? {
+                evidence: record.classification.evidence,
+                deterministicScore: record.classification.deterministicScore,
+                aiAgreement: record.classification.aiAgreement,
+                voteBreakdown: record.classification.voteBreakdown,
+              }
+            : null,
+          category_audit: record.categoryAudit ?? null,
+          website_understanding: record.websiteUnderstanding ?? null,
+          evidence_graph: record.evidenceGraph ?? null,
+          growth_report: record.growthReport ?? null,
+          execution_timing: record.executionTiming ?? null,
+          ai_logs: record.aiLogs ?? null,
+          ai_available: false,
+          fallback_used: record.fallbackUsed ?? false,
+          ai_failure_reason_code: record.aiFailureReasonCode ?? null,
+          ai_failure_reason_message: record.aiFailureReasonMessage ?? null,
+          audit_confidence: record.auditConfidence ?? null,
+          scrape_diagnostics: record.scrapeDiagnostics ?? null,
+          consultant_report: record.consultantReport ?? null,
+          pages_discovered: 1,
+          pages_crawled: record.scrapeDiagnostics?.scrapeSuccess ? 1 : 0,
+          engine_version: "2.0.0",
+        })
+        .eq("id", job.auditId);
+
+      if (updateError) {
+        throw new Error(`Failed to persist audit ${job.auditId}: ${updateError.message}`);
+      }
+    }
+  },
+  {
+    workerId,
+    pollIntervalMs: Number(process.env.WORKER_POLL_MS || 2000),
+    heartbeatIntervalMs: Number(process.env.WORKER_HEARTBEAT_MS || 15000),
+    staleSeconds: Number(process.env.WORKER_STALE_SECONDS || 120),
+    onJobComplete: (job) => {
+      console.log(`[worker:${workerId}] Completed job ${job.id} (${job.payload.url})`);
+    },
+    onJobError: (job, err, outcome) => {
+      console.error(`[worker:${workerId}] Job ${job.id} -> ${outcome}:`, err);
+      if (outcome === "failed" && job.auditId) {
+        supabase
+          .from("audits")
+          .update({ status: "failed" })
+          .eq("id", job.auditId)
+          .then(() => undefined);
+      }
+    },
+  }
+);
+
+function handleShutdown(signal: string): void {
+  console.log(`[worker:${workerId}] Received ${signal}, finishing current job and stopping...`);
+  loop.stop();
+}
+
+process.on("SIGINT", () => handleShutdown("SIGINT"));
+process.on("SIGTERM", () => handleShutdown("SIGTERM"));
+
+console.log(`[worker:${workerId}] Started and polling for jobs...`);
+loop.start().then(() => {
+  console.log(`[worker:${workerId}] Shutdown complete.`);
+});

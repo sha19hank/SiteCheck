@@ -116,22 +116,24 @@ Worker / @react-pdf/renderer: PDF & CSV export, scheduled re-crawls, alert email
 
 ---
 
-## 6. Report Structure
+## 6. Report Structure (Upgraded: 3 Free + 8 High-Signal Paid)
 
-**Free (3 sections):**
-1. **Website Health Snapshot** — verdict, headline scores (Perf, A11y, SEO, Best Practices, Basic Security/Exposure, Trust, Clarity, Conversion, Overall), issue counts, scan coverage & limitations.
-2. **Website in 60 Seconds** — inferred type, purpose, audience, main action, journey (with "Correct this guess" control).
-3. **Top Opportunities** — 3 strongest findings with evidence and one-line fix direction.
+Every section has **one distinct job** — zero duplicated recommendation lists, zero filler math tables standing alone. *Score weights* and *raw evidence* live inline where helpful and in Section 11 (Appendix).
 
-**Paid:**
-4. Score Breakdown
-5. **Site Health** (all technical & passive exposure checks across crawled pages, affected URLs, fix & verify steps)
-6. Evidence Ledger
-7. Root Cause Analysis
-8. Opportunity Prioritisation
-9. Strategic Recommendations
-10. Implementation Roadmap
-11. Technical Appendix
+### Free (3 sections — instant value, proves real gaps, creates urgency to unlock)
+1. **Health Snapshot & Exposure Teaser** — Overall Site Health Score + category scores (Performance, SEO, Accessibility, Best Practices, Security/Exposure, Experience), **exact issue counts** (Errors, Warnings, Notices, Exposure Alerts — counts visible, details locked), and honest scan scope (`"1 of 42 discovered pages scanned"`).
+2. **Website in 60 Seconds** — Inferred site type, purpose, audience, primary CTA, and detected journey — with an inline **"Correct this guess"** control.
+3. **Top 3 Quick Wins** — The 3 strongest findings (blending technical/exposure + experience), each with a short proof snippet and **one-line fix direction** (full affected URLs, code snippets, and copy-paste fix prompts stay locked).
+
+### Paid (8 sharply distinct sections — built for repeat returns & vibe-coders)
+4. **What Changed & Progress (Re-Crawl Diff)** *(Primary Retention Hook)* — Health Score trend across crawls, **Resolved / New / Persistent / Regressed** issues, and per-issue **"Verify Fix"** button (honest Crawl #1 state inviting first re-crawl after fixes).
+5. **Security & Public Exposure Check** *(Vibe-Coder Hook)* — Dedicated passive read-only scan: redacted client-bundle secret patterns, public `.js.map` source maps, HTTPS/TLS basics, security headers (HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`), cookie flags, mixed content, CORS warnings, and SPF/DMARC. Clearly labelled *basic passive checks, not a penetration test*.
+6. **Site Health & Multi-Page Audit** *(Core Utility)* — Filterable table of all ~60 technical checks across crawled pages (Errors / Warnings / Notices), affected URL lists, thresholds, plus **Page Explorer** (status codes, click depth, orphans, redirect chains, slow/broken URLs).
+7. **Core Web Vitals & Speed Lab** — PSI Mobile + Desktop (LCP, INP/TBT, CLS, FCP, Speed Index, TTFB, page weight, top image/render-blocking opportunities, console errors) on home + up to 4 key pages, plus CrUX real-user data where available.
+8. **Experience & Conversion Diagnosis** — Purpose-aware UX critique (clarity, navigation, CTA flow, trust progression, friction proxies) plus **Root Causes** grouping symptoms that share one structural cause *(shown only when evidence supports it)*.
+9. **Prioritized Fix Playbook & Copy-Paste Fix Prompts** *(Hero Paid Deliverable)* — Ranked by Impact × Effort × Confidence × Pages Affected. Each item includes **What / Where / Why / Proof / Code Snippet / One-Click "Copy Fix Prompt" (for Cursor, Codex, or dev) / How to Verify**.
+10. **Implementation Roadmap & Fix Tracker** — The **same** playbook items **by reference** (zero duplication) sequenced into *Fix Today (30 min)* → *This Week* → *Next Sprint*, with lifecycle status (`New → In Progress → Fixed → Verified`).
+11. **Technical Appendix, Score Math & Evidence** — Transparent Site Health score weights & coverage, crawl diagnostics, rule/engine versions, CSV export, and full traceable `EvidenceGraph` ledger for devs & agencies.
 
 ---
 
@@ -140,10 +142,10 @@ Worker / @react-pdf/renderer: PDF & CSV export, scheduled re-crawls, alert email
 | Phase | Sprint | Scope | Status |
 |---|---|---|---|
 | **0** | P0.1 | Repository audit (read-only) | **DONE** |
-| **0** | P0.2 | URL/SSRF guard, disable ALL LLM calls, fix fake fallbacks/hardcoded passes, close paywall/PDF/webhook/RLS holes, JS-shell detection, Vitest + fixtures | **IN PROGRESS** |
-| **1** | P1.1 | Postgres job queue + local background worker (heartbeat, retries, progress) | Pending |
-| **1** | P1.2 | Check registry (~60 rules incl. passive vibe-coder exposure checks), PSI mobile+desktop + CrUX, TLS/headers/DNS collectors, Finding contract, Site Health Score | Pending |
-| **1** | P1.3 | Restructure report to 3 free sections + Site Health, server-side entitlement filter, honest empty states, HTTP-first + Playwright JS-shell fallback | Pending |
+| **0** | P0.2 | URL/SSRF guard, disable ALL LLM calls, fix fake fallbacks/hardcoded passes, close paywall/PDF/webhook/RLS holes, JS-shell detection, tests + fixtures | **DONE** |
+| **1** | P1.1 | Postgres job queue + local background worker (atomic claim, heartbeat, retries, progress, recovery) | **IN PROGRESS** |
+| **1** | P1.2 | Check registry (~60 rules incl. passive vibe-coder exposure checks + copy-paste fix prompts), PSI mobile+desktop + CrUX, TLS/headers/DNS collectors, Finding contract, Site Health Score | Pending |
+| **1** | P1.3 | Restructure report to upgraded 3 free + 8 paid sections, server-side entitlement filter, live polling scan page, honest empty states | Pending |
 | **2** | P2.1 | Multi-page crawler (HTTP-first, Playwright fallback for JS shells, robots.txt, URL normalization, loop/trap caps, compact `audit_pages` storage) | Pending |
 | **2** | P2.2 | Site-wide checks (duplicates, broken links, orphans, depth, redirect chains, canonicals, sitemap) | Pending |
 | **2** | P2.3 | Comparison, verify-fix, scheduled re-crawls, alert emails | Pending |
