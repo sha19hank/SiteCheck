@@ -149,8 +149,8 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 | **2** | P2.1 | Multi-page crawler (HTTP-first, Playwright fallback for JS shells, robots.txt, URL normalization, loop/trap caps, compact `audit_pages` storage) | **DONE** |
 | **2** | P2.2 | Site-wide checks (14 cross-page rules: duplicates, broken links, orphans, depth, redirect chains, canonicals, noindex, empty anchors) + Page Explorer | **DONE** |
 | **2** | P2.3 | Comparison, verify-fix, scheduled re-crawls, alert emails | **DONE** |
-| **2** | P2.4 | Full PDF export (`@react-pdf/renderer` for zero-cost/portable export) + CSV + white-label | **NEXT** |
-| **3** | P3.1 | Accounts, 1+3 lifetime quota ledger, Turnstile, disposable email blocking, parallel-safe credit reservation | Pending |
+| **2** | P2.4 | Full PDF export (`@react-pdf/renderer` for zero-cost/portable export) + CSV + white-label | **DONE** |
+| **3** | P3.1 | Accounts, 1+3 lifetime quota ledger, Turnstile, disposable email blocking, parallel-safe credit reservation | **NEXT** |
 | **3** | P3.2 | Razorpay subscriptions (`Starter/Pro/Agency`) + idempotent webhooks + legal/pricing pages | Pending |
 | **3** | P3.3 | Accuracy benchmark against real famous websites (SaaS, e-commerce, portfolio, blog, agency, local, JS-heavy) + launch readiness | Pending |
 | **4** | P4.x | Deployment (Netlify Free / Oracle Cloud Always Free Arm worker) + user validation gate (30 site owners audited, 5 paid) | Pending |

@@ -498,9 +498,27 @@ export function PaidSectionsV3({
 
       {/* 11. Technical Appendix, Score Math & Evidence */}
       <section id="section-technical-appendix" className="scroll-mt-28 card p-6 sm:p-8 space-y-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 11</p>
-          <h2 className="text-xl font-bold text-slate-900">Technical Appendix, Score Math & Evidence</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 11</p>
+            <h2 className="text-xl font-bold text-slate-900">Technical Appendix, Score Math & Evidence</h2>
+          </div>
+          {auditId && (
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <a
+                href={`/api/export/csv/${auditId}?type=findings`}
+                className="btn-secondary text-xs h-8 px-3"
+              >
+                Export Findings CSV
+              </a>
+              <a
+                href={`/api/export/csv/${auditId}?type=pages`}
+                className="btn-secondary text-xs h-8 px-3"
+              >
+                Export Pages CSV
+              </a>
+            </div>
+          )}
         </div>
 
         <div className="grid sm:grid-cols-3 gap-3 text-xs">
