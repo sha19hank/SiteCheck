@@ -79,8 +79,9 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         const matched: string[] = [];
         const missing: string[] = [];
         if (f.hasPricing) matched.push("pricing_detected"); else missing.push("pricing_detected");
-        if (!f.loginDetected && !f.signupDetected) matched.push("no_auth_flow");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.1 };
+        if (!f.loginDetected && !f.signupDetected) matched.push("no_auth_flow"); else missing.push("auth_flow_absent");
+        const matches = matched.length >= 2;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.1 : 0 };
       }
     },
     {
@@ -105,20 +106,23 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (f.hasContactForm) matched.push("contact_form"); else missing.push("contact_form");
         if (f.contactInNav) matched.push("contact_in_nav");
         if (f.scraperPageType === "service_business") matched.push("scraper_service"); else missing.push("scraper_service");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.15 };
+        const matches = matched.length >= 2;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.15 : 0 };
       }
     },
     {
       id: "agency_portfolio_signals",
       name: "Portfolio/Case Study Indicators",
-      description: "Agencies often showcase work, case studies, or clients.",
+      description: "Agencies often showcase work, case studies, or clients alongside service/contact cues.",
       evaluate: (f) => {
         const matched: string[] = [];
         const missing: string[] = [];
         if (f.hasTestimonials) matched.push("testimonials_detected");
         if (f.aboutInNav) matched.push("about_in_nav");
         if (matched.length === 0) missing.push("portfolio_signals");
-        return { matches: matched.length > 0, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.1 };
+        const hasContext = f.scraperPageType === "service_business" || (f.hasContactForm && f.contactInNav);
+        const matches = matched.length > 0 && hasContext;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.1 : 0 };
       }
     }
   ],
@@ -134,7 +138,8 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (f.contentDensity === "high") matched.push("high_content_density"); else missing.push("high_content_density");
         if (!f.hasPricing) matched.push("no_pricing"); else missing.push("no_pricing");
         if (f.blogInNav) matched.push("blog_in_nav");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.15 };
+        const matches = matched.length >= 2;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.15 : 0 };
       }
     },
     {
@@ -160,7 +165,8 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (!f.hasPricing) matched.push("no_pricing");
         if (f.scraperPageType === "portfolio") matched.push("scraper_portfolio");
         if (matched.length === 0) missing.push("portfolio_signals");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.15 };
+        const matches = matched.length >= 2;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.15 : 0 };
       }
     }
   ],
@@ -186,16 +192,23 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
   creator: [
     {
       id: "creator_social_content",
-      name: "Social + Content Signals",
-      description: "Creator sites combine social links with content-heavy pages.",
+      name: "Social + Creator Media Signals",
+      description: "Creator sites combine social links with audience-facing media such as YouTube, podcasts, or newsletters.",
       evaluate: (f) => {
         const matched: string[] = [];
         const missing: string[] = [];
-        if (f.hasSocialLinks) matched.push("social_links");
-        if (f.contentDensity !== "low") matched.push("content_present");
-        if (!f.hasPricing || f.hasPricing) matched.push("flexible_monetization");
-        if (matched.length === 0) missing.push("creator_signals");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.1 };
+        const creatorText = `${f.title ?? ""} ${f.metaDescription ?? ""} ${f.navLinks.join(" ")}`.toLowerCase();
+        const hasCreatorCue = /\b(youtube|youtuber|podcast|podcaster|newsletter|creator|author|subscribers?|video essays?)\b/.test(creatorText);
+        if (f.hasSocialLinks) matched.push("social_links"); else missing.push("social_links");
+        if (hasCreatorCue) matched.push("creator_media_cues"); else missing.push("creator_media_cues");
+        if (f.contentDensity !== "low") matched.push("content_present"); else missing.push("content_present");
+        const matches = f.hasSocialLinks && hasCreatorCue;
+        return {
+          matches,
+          matchedSignals: matched,
+          missingSignals: missing,
+          confidence: matches ? Math.min(matched.length * 0.16, 0.55) : 0,
+        };
       }
     }
   ],
@@ -229,7 +242,8 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (!f.hasPricing) matched.push("no_pricing");
         if (f.contentDensity !== "low") matched.push("content_present");
         if (matched.length < 2) missing.push("community_pattern");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.1 };
+        const matches = matched.length >= 2 && (f.loginDetected || f.signupDetected);
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.1 : 0 };
       }
     }
   ],
@@ -243,10 +257,10 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         const matched: string[] = [];
         const missing: string[] = [];
         const donateInCta = f.ctaTexts.some(t => t.toLowerCase().includes("donate") || t.toLowerCase().includes("give"));
-        if (donateInCta) matched.push("donate_cta");
+        if (donateInCta) matched.push("donate_cta"); else missing.push("donate_cta");
         if (!f.hasPricing) matched.push("no_pricing");
-        if (matched.length < 1) missing.push("nonprofit_pattern");
-        return { matches: donateInCta, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.2 };
+        if (!donateInCta) missing.push("nonprofit_pattern");
+        return { matches: donateInCta, matchedSignals: matched, missingSignals: missing, confidence: donateInCta ? matched.length * 0.2 : 0 };
       }
     }
   ]

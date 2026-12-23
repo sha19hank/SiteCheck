@@ -152,8 +152,8 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 | **2** | P2.4 | Full PDF export (`@react-pdf/renderer` for zero-cost/portable export) + CSV + white-label | **DONE** |
 | **3** | P3.1 | Accounts, 1+3 lifetime quota ledger, Turnstile, disposable email blocking, parallel-safe credit reservation | **DONE** |
 | **3** | P3.2 | Razorpay subscriptions (`Starter/Pro/Agency`) + idempotent webhooks + legal/pricing pages | **DONE** |
-| **3** | P3.3 | Accuracy benchmark against real famous websites (SaaS, e-commerce, portfolio, blog, agency, local, JS-heavy) + launch readiness | **NEXT** |
-| **4** | P4.x | Deployment (Netlify Free / Oracle Cloud Always Free Arm worker) + user validation gate (30 site owners audited, 5 paid) | Pending |
+| **3** | P3.3 | Accuracy benchmark against real famous websites (SaaS, e-commerce, portfolio, blog, agency, local, JS-heavy) + launch readiness | **DONE** |
+| **4** | P4.x | Deployment (Netlify Free / Oracle Cloud Always Free Arm worker) + user validation gate (30 site owners audited, 5 paid) | **NEXT** |
 | **5** | P5.x | Experience Intelligence (SaaS / vibe-coder landing pages first) + Knowledge profiles | Pending |
 | **6** | P6.x | Consultant-grade deterministic Recommendations & Report Composer (retire legacy `consultant-engine`) | Pending |
 

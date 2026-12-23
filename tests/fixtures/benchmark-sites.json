@@ -1,0 +1,173 @@
+[
+  {
+    "id": "github",
+    "name": "GitHub (Dev SaaS Platform)",
+    "url": "https://github.com/",
+    "expected": {
+      "siteType": "saas",
+      "acceptedPurposes": ["User Acquisition", "Direct Sales"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+      "content-security-policy": "default-src 'self'",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "deny",
+      "referrer-policy": "origin-when-cross-origin, strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>GitHub: Build and ship software on a single, collaborative platform</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Join the world's most widely adopted, AI-powered developer platform where millions of developers collaborate and build software.'><meta property='og:title' content='GitHub'><script type='application/ld+json'>{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"GitHub\"}</script></head><body><header><nav><a href='/features'>Product</a><a href='/solutions'>Solutions</a><a href='/resources'>Resources</a><a href='/docs'>Docs</a><a href='/pricing'>Pricing</a><a href='/login'>Sign in</a><a href='/signup' class='btn-primary'>Sign up</a></nav></header><main><section class='hero'><h1>Build and ship software on a single, collaborative platform</h1><p>From open source repositories to enterprise CI/CD pipelines, teams ship faster with automated workflows, code reviews, security scanning, and pull requests built directly into your repository dashboard.</p><a href='/signup' class='btn btn-primary'>Sign up for GitHub</a><a href='/trial' class='btn'>Start a free enterprise trial</a></section><section><h2>Why teams choose this software platform</h2><p>Over 100 million developers host code, track issues, run automated tests, and deploy production software. Enterprise plans start at $21 per month with SOC 2 compliance, audit logs, and SSO.</p><p>Accelerate delivery with AI coding assistance, collaborative code review, package registries, and integrated project boards. Security advisories and dependency scanning protect every commit automatically.</p></section><section class='pricing'><h2>Plans and pricing</h2><p>Free tier available for individuals. Team subscription starts at $4 per month. Enterprise subscription custom pricing.</p></section><section class='testimonials'><p>What our customers say: Trusted by millions of developers and leading engineering teams worldwide.</p></section></main><footer><a href='/privacy'>Privacy</a><a href='/terms'>Terms</a><a href='/about'>About</a><a href='https://x.com/github'>X</a><a href='https://linkedin.com/company/github'>LinkedIn</a><a href='https://youtube.com/github'>YouTube</a></footer></body></html>"
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe (B2B Payments SaaS / API)",
+    "url": "https://stripe.com/",
+    "expected": {
+      "siteType": "saas",
+      "acceptedPurposes": ["Direct Sales", "Lead Generation", "User Acquisition"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+      "content-security-policy": "default-src 'self'",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Stripe | Financial Infrastructure to Grow Your Revenue</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Stripe powers online and in-person payment processing and financial solutions for businesses of all sizes.'><meta property='og:title' content='Stripe'></head><body><header><nav><a href='/products'>Products</a><a href='/solutions'>Solutions</a><a href='/docs'>Docs</a><a href='/pricing'>Pricing</a><a href='/login'>Sign in</a><a href='/contact/sales' class='cta'>Contact sales</a></nav></header><main><section class='hero'><h1>Financial infrastructure to grow your revenue</h1><p>Millions of companies use Stripe software and APIs to accept payments, send payouts, automate billing subscriptions, and manage their businesses online from a unified dashboard.</p><a href='/signup' class='btn-primary'>Start now</a><a href='/demo' class='btn'>Book a demo</a></section><section><h2>A fully integrated suite of financial products</h2><p>Reduce costs, grow revenue, and run your business more efficiently on a fully integrated SaaS platform with transparent pay-as-you-go pricing and enterprise subscription plans.</p><p>Accept cards, UPI, ACH, and local wallets globally. Built-in fraud prevention, tax automation, revenue recognition, and developer SDKs with thorough API documentation.</p><img src='/img/dashboard.png' alt='Stripe Dashboard'><img src='/img/billing.png' alt='Billing'></section><section class='testimonials'><p>Customer stories and reviews from leading internet companies and fast-growing startups worldwide.</p></section></main><footer><a href='/privacy'>Privacy</a><a href='/about'>About</a><a href='https://x.com/stripe'>Twitter</a><a href='https://linkedin.com/company/stripe'>LinkedIn</a></footer></body></html>"
+  },
+  {
+    "id": "notion",
+    "name": "Notion (Workspace SaaS)",
+    "url": "https://www.notion.so/",
+    "expected": {
+      "siteType": "saas",
+      "acceptedPurposes": ["User Acquisition", "Direct Sales"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "content-security-policy": "default-src 'self'",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Your connected workspace for wiki, docs & projects | Notion</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='A new tool that blends your everyday work apps into one. It is the all-in-one workspace for you and your team.'><meta property='og:title' content='Notion'></head><body><header><nav><a href='/product'>Product</a><a href='/docs'>Docs</a><a href='/templates'>Templates</a><a href='/pricing'>Pricing</a><a href='/login'>Log in</a><a href='/signup' class='btn-primary'>Get Notion free</a></nav></header><main><h1>The AI workspace that works for you.</h1><p>Write, plan, and get organized in one connected software workspace. Docs, wikis, projects, and AI assistant built for modern product teams and startups.</p><a href='/signup' class='btn-primary'>Get started free</a><a href='/demo' class='btn'>Request a demo</a><section class='pricing'><h2>Simple subscription pricing</h2><p>Free for individuals. Plus plan $10 per month. Business plan $15 per month.</p></section><section><h2>Trusted by millions</h2><p>Client reviews and testimonials from Figma, Pixar, and Ramp teams who collaborate daily inside Notion.</p><img src='/img/1.png' alt='Workspace'><img src='/img/2.png' alt='Wiki'><img src='/img/3.png' alt='Calendar'><img src='/img/4.png' alt='AI'></section></main><footer><a href='/privacy'>Privacy</a><a href='/about'>About</a><a href='https://x.com/notionhq'>X</a><a href='https://youtube.com/notion'>YouTube</a></footer></body></html>"
+  },
+  {
+    "id": "canva",
+    "name": "Canva (Design SaaS)",
+    "url": "https://www.canva.com/",
+    "expected": {
+      "siteType": "saas",
+      "acceptedPurposes": ["User Acquisition", "Direct Sales"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "content-security-policy": "default-src 'self'",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Canva: Visual Suite for Everyone</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Canva is a free-to-use online graphic design software tool. Create social media posts, presentations, posters, videos, logos and more.'></head><body><header><nav><a href='/features'>Design</a><a href='/templates'>Templates</a><a href='/pricing'>Plans and pricing</a><a href='/login'>Log in</a><a href='/signup' class='btn-primary'>Sign up</a></nav></header><main><h1>What will you design today?</h1><p>Design presentations, social posts, videos, and brand assets collaboratively in your browser with Canva visual software suite.</p><a href='/signup' class='btn-primary'>Start designing free</a><a href='/trial' class='btn'>Try Canva Pro free trial</a><section><h2>Plans for every team</h2><p>Free tier forever. Pro subscription $15 per month. Teams pricing available.</p><img src='/a.png' alt='a'><img src='/b.png' alt='b'><img src='/c.png' alt='c'><img src='/d.png' alt='d'><img src='/e.png' alt='e'><img src='/f.png' alt='f'></section></main><footer><a href='/privacy'>Privacy</a><a href='/about'>About</a><a href='https://instagram.com/canva'>Instagram</a><a href='https://youtube.com/canva'>YouTube</a></footer></body></html>"
+  },
+  {
+    "id": "aliabdaal",
+    "name": "Ali Abdaal (Creator / Media)",
+    "url": "https://aliabdaal.com/",
+    "expected": {
+      "siteType": "creator",
+      "acceptedPurposes": ["Audience Building", "Brand Awareness", "Lead Generation"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "x-content-type-options": "nosniff"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Ali Abdaal - Doctor, YouTuber, Podcaster & Author</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Productivity tips, YouTube videos, weekly newsletter, and podcast helping you build a life you love.'></head><body><header><nav><a href='/about'>About</a><a href='/newsletter'>Newsletter</a><a href='/podcast'>Podcast</a><a href='/articles'>Articles</a><a href='/youtube'>YouTube</a><a href='/book'>My Book</a></nav></header><main><h1>Hey, I'm Ali.</h1><p>I'm a doctor turned YouTuber, podcaster, and New York Times bestselling author. Every Sunday I share actionable productivity ideas, evidence-based study strategies, and creator insights with over 250,000 readers in my free weekly newsletter.</p><p>Watch my latest YouTube videos on time management, building an online audience, financial independence, and creating systems that help you get more done without burning out. Subscribe to the Deep Dive podcast for honest conversations with entrepreneurs, writers, and creators around the world.</p><p>Explore free guides, reading notes, video essays, and creator resources compiled over seven years of publishing online. Whether you are a student preparing for exams or a solo creator growing a YouTube channel, you will find practical advice grounded in research and real experience. Check out my archive of articles covering note-taking apps, habit formation, desk setups, book summaries, and creative workflows.</p><p>Join my free Sunday Snippets newsletter below to receive one actionable idea, two favorite links, and a quote worth thinking about every week. Unsubscribe anytime with one click.</p><img src='/img/ali.jpg' alt='Ali Abdaal'><img src='/img/book.jpg' alt='Feel-Good Productivity'></main><footer><a href='/privacy'>Privacy</a><a href='https://youtube.com/@aliabdaal'>YouTube</a><a href='https://instagram.com/aliabdaal'>Instagram</a><a href='https://x.com/aliabdaal'>X</a><a href='https://tiktok.com/@aliabdaal'>TikTok</a></footer></body></html>"
+  },
+  {
+    "id": "allbirds",
+    "name": "Allbirds (D2C E-Commerce Store)",
+    "url": "https://www.allbirds.com/",
+    "expected": {
+      "siteType": "ecommerce",
+      "acceptedPurposes": ["Direct Sales"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Allbirds: Sustainable Shoes & Apparel</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Shop comfortable, eco-friendly running shoes, everyday sneakers, and merino wool apparel. Free shipping & returns.'><script type='application/ld+json'>{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Wool Runner\"}</script></head><body><header><nav><a href='/collections/mens'>Men</a><a href='/collections/womens'>Women</a><a href='/collections/socks'>Socks</a><a href='/pages/stores'>Stores</a><a href='/cart'>Cart</a></nav></header><main><h1>Better things in a better way</h1><p>Super soft merino wool sneakers crafted for everyday comfort. Free shipping on orders over $75 and 30-day returns.</p><a href='/collections/all' class='btn-primary'>Shop Men</a><a href='/cart' class='btn'>Add to Cart</a><a href='/checkout' class='btn'>Checkout</a><section class='pricing'><h2>Best Sellers</h2><p>Wool Runner — $98. Tree Dasher 2 — $135. Tree Lounger — $100.</p><img src='/s1.jpg' alt='Wool Runner'><img src='/s2.jpg' alt='Tree Dasher'><img src='/s3.jpg' alt='Lounger'><img src='/s4.jpg' alt='Socks'></section></main><footer><a href='/privacy'>Privacy</a><a href='/about'>About</a><a href='https://instagram.com/allbirds'>Instagram</a></footer></body></html>"
+  },
+  {
+    "id": "pentagram_agency",
+    "name": "Design Agency Studio (Service / Agency)",
+    "url": "https://example-agency.studio/",
+    "expected": {
+      "siteType": "agency",
+      "acceptedPurposes": ["Lead Generation"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "x-content-type-options": "nosniff"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Northstar Brand & Digital Agency</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Strategy, brand identity, and digital product design agency partnering with ambitious startups and enterprises.'></head><body><header><nav><a href='/services'>Services</a><a href='/about'>About</a><a href='/contact' class='btn-primary'>Contact us</a></nav></header><main><h1>We craft brand identities and digital products that endure</h1><p>Northstar is a full-service creative agency and design studio helping B2B companies launch category-defining brands, web experiences, and design systems.</p><section class='testimonials'><h2>Client Testimonials</h2><p>What our clients say: Northstar transformed our positioning and doubled qualified inbound leads within ninety days. Five star agency partner.</p></section><section id='contact'><h2>Start a project</h2><form action='/contact' method='post'><input type='text' name='name' placeholder='Name'><input type='email' name='email' placeholder='Email'><textarea name='brief'></textarea><button type='submit'>Send Inquiry</button></form></section></main><footer><a href='/privacy'>Privacy</a><a href='https://linkedin.com/company/northstar'>LinkedIn</a></footer></body></html>"
+  },
+  {
+    "id": "local_cafe",
+    "name": "Cornerstone Bistro (Local Business)",
+    "url": "https://cornerstone-bistro.example/",
+    "expected": {
+      "siteType": "local_business",
+      "acceptedPurposes": ["Lead Generation"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "x-content-type-options": "nosniff"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Cornerstone Bistro — Neighborhood Café & Dining</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Wood-fired seasonal dishes, artisan coffee, and weekend brunch in downtown Austin. Reserve a table today.'></head><body><header><nav><a href='/menu'>Menu</a><a href='/reservations'>Reserve a table</a><a href='/hours'>Hours</a><a href='/contact'>Contact</a></nav></header><main><h1>Neighborhood dining and wood-fired kitchen</h1><p>Visit our cozy café and restaurant at 412 Congress Street, Austin, TX. Open daily 8am to 10pm. Call +1 (512) 555-0194 to book a table or dine in.</p><a href='/reservations' class='btn-primary'>Book a reservation</a><form action='/reserve' method='post'><input type='date' name='date'><input type='number' name='guests'><button type='submit'>Reserve Table</button></form><section><h2>Our Menu</h2><p>Fresh sourdough toast, espresso, wood-fired pizza, and seasonal salads prepared locally every morning.</p></section></main><footer><p>412 Congress Street, Austin TX</p><a href='https://instagram.com/cornerstone'>Instagram</a></footer></body></html>"
+  },
+  {
+    "id": "tech_blog",
+    "name": "Minimal Tech Blog (Editorial / Blog)",
+    "url": "https://overreacted.example/",
+    "expected": {
+      "siteType": "blog",
+      "acceptedPurposes": ["Audience Building", "Brand Awareness"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'self'",
+      "referrer-policy": "strict-origin-when-cross-origin"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Systems Notes — Engineering Blog</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Deep-dive blog articles about distributed systems, TypeScript compilers, browser internals, and performance.'></head><body><header><nav><a href='/'>Home</a><a href='/blog'>Blog</a><a href='/archive'>Archive</a><a href='/about'>About</a></nav></header><main><h1>Systems Notes Blog</h1><article><h2>Understanding React rendering and reconciliation</h2><p>This blog post explores how virtual DOM diffing works in modern frontend frameworks, why component keys matter during list updates, and how memoization reduces wasted render passes in complex applications. When writing interactive interfaces, keeping state close to where it is consumed prevents cascading re-renders across unrelated subtrees.</p><p>In previous articles we covered event loop scheduling, microtask queues, garbage collection pauses, and streaming HTML responses. Understanding the browser main thread helps engineers diagnose slow interactions, reduce total blocking time, and keep frame budgets under sixteen milliseconds even on modest mobile hardware.</p><p>Another common performance bottleneck appears when applications ship oversized JavaScript bundles before displaying meaningful content. Server rendering paired with selective hydration lets visitors read text immediately while interactive controls boot lazily in the background. Measuring real user metrics with Core Web Vitals reveals whether optimizations actually improve field experience rather than synthetic benchmarks alone.</p><p>Finally, deterministic parsers and pure functions make large codebases dramatically easier to test and evolve. Separating fact extraction from interpretation ensures every insight stays explainable, reproducible, and backed by concrete evidence rather than opaque heuristics. When you can inspect the exact input and rule that produced a warning, debugging becomes fast and predictable.</p><p>Subscribe via RSS to read new long-form blog posts every month covering software architecture, databases, HTTP caching semantics, and practical web engineering lessons learned in production systems serving millions of requests daily.</p><p>Thank you for reading this technical blog article series. Further reading includes posts on Postgres advisory locks, HTTP redirect safety, Content Security Policy headers, and building resilient background job queues without external broker infrastructure.</p></article></main><footer><a href='/rss.xml'>RSS</a><a href='/privacy'>Privacy</a></footer></body></html>"
+  },
+  {
+    "id": "vibe_saas_spa_exposed",
+    "name": "Vibe-Coder SaaS SPA Shell (JS-Heavy + Source Map Exposure)",
+    "url": "https://vibecoded-demo.example/",
+    "expected": {
+      "siteType": "unknown",
+      "acceptedPurposes": ["Brand Awareness", "Unknown", "Lead Generation", "Direct Sales", "Audience Building", "User Acquisition"],
+      "isJsShell": true,
+      "hasExposureAlert": true
+    },
+    "headers": {},
+    "sourceMaps": ["https://vibecoded-demo.example/assets/index.js.map"],
+    "html": "<!doctype html><html lang='en'><head><title>App</title><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><div id='root'></div><script type='module' src='/assets/index.js'></script></body></html>"
+  }
+]
