@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { runAudit } from "../lib/audit";
+import { crawlWebsite } from "../lib/audit/crawler";
 import { SupabaseJobRepository, WorkerLoop } from "../lib/jobs";
 import { assertSafeUrl } from "../lib/security/url-guard";
 
@@ -80,6 +81,83 @@ const loop = new WorkerLoop(
 
     const record = await runAudit({ url });
 
+    // Multi-page crawl (only runs when job requests pageLimit > 1)
+    const pageLimit = Math.max(1, Math.min(500, job.payload.pageLimit ?? 1));
+    let pagesDiscovered = 1;
+    let pagesCrawled = record.scrapeDiagnostics?.scrapeSuccess ? 1 : 0;
+
+    if (pageLimit > 1 && job.auditId) {
+      await reportProgress({
+        stage: "discovering",
+        message: `Crawling up to ${pageLimit} pages`,
+        current: 1,
+        total: pageLimit,
+      });
+
+      const crawlResult = await crawlWebsite(
+        url,
+        { maxPages: pageLimit, maxDepth: 3, maxDurationMs: 120_000, delayMs: 250 },
+        {
+          onProgress: async (ev) => {
+            await reportProgress({
+              stage: "fetching",
+              message: `Crawled ${ev.crawled} of ${ev.limit} pages (${ev.discovered} discovered)`,
+              current: ev.crawled,
+              total: ev.limit,
+            });
+          },
+        }
+      );
+
+      pagesDiscovered = crawlResult.pagesDiscovered;
+      pagesCrawled = crawlResult.pagesCrawled;
+
+      await supabase.from("audit_pages").delete().eq("audit_id", job.auditId);
+      if (crawlResult.pages.length > 0) {
+        const pageRows = crawlResult.pages.map(p => ({
+          audit_id: job.auditId,
+          url: p.url,
+          final_url: p.finalUrl,
+          status: p.status,
+          depth: p.depth,
+          source: p.source,
+          rendered_with_browser: p.renderedWithBrowser,
+          is_js_shell: p.isJsShell,
+          redirect_count: p.redirectCount,
+          ttfb_ms: p.ttfbMs,
+          html_size_bytes: p.htmlSizeBytes,
+          content_fingerprint: p.contentFingerprint,
+          error: p.error,
+          facts: {
+            title: p.title,
+            metaDescription: p.metaDescription,
+            h1: p.h1,
+            h1Count: p.h1Count,
+            headingOrderIssues: p.headingOrderIssues,
+            lang: p.lang,
+            canonical: p.canonical,
+            robotsMeta: p.robotsMeta,
+            hasOpenGraph: p.hasOpenGraph,
+            hasViewport: p.hasViewport,
+            bodyWordCount: p.bodyWordCount,
+            missingAltCount: p.missingAltCount,
+            totalImages: p.totalImages,
+            structuredDataCount: p.structuredDataCount,
+            invalidStructuredDataCount: p.invalidStructuredDataCount,
+            emptyAnchorCount: p.emptyAnchorCount,
+            mixedContentCount: p.mixedContentCount,
+            internalLinks: p.internalLinks,
+            externalLinks: p.externalLinks,
+            redirectChain: p.redirectChain,
+          },
+        }));
+        // Insert in chunks of 50 to keep payloads modest
+        for (let i = 0; i < pageRows.length; i += 50) {
+          await supabase.from("audit_pages").insert(pageRows.slice(i, i + 50));
+        }
+      }
+    }
+
     await reportProgress({
       stage: "saving",
       message: "Saving audit results and evidence graph",
@@ -132,8 +210,8 @@ const loop = new WorkerLoop(
           audit_confidence: record.auditConfidence ?? null,
           scrape_diagnostics: record.scrapeDiagnostics ?? null,
           consultant_report: record.consultantReport ?? null,
-          pages_discovered: 1,
-          pages_crawled: record.scrapeDiagnostics?.scrapeSuccess ? 1 : 0,
+          pages_discovered: pagesDiscovered,
+          pages_crawled: pagesCrawled,
           engine_version: "2.0.0",
         })
         .eq("id", job.auditId);
