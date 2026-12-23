@@ -20,6 +20,56 @@ import { PERFORMANCE_QUALITY_RULES } from "./rules/performance-quality.rules.ts"
 
 export * from "./types.ts";
 export { calculateSiteHealthScore, LEVEL_WEIGHTS } from "./score.ts";
+export { evaluateSiteWideChecks, buildPageExplorerRows, computeInboundCounts } from "./site-wide.ts";
+export type { PageExplorerRow } from "./site-wide.ts";
+
+/**
+ * Merges additional site-wide findings into a TechnicalHealthReport and
+ * deterministically recomputes counts, category tallies, and Site Health Score.
+ */
+export function mergeSiteWideFindings(
+  base: TechnicalHealthReport,
+  siteWideFindings: Finding[]
+): TechnicalHealthReport {
+  if (siteWideFindings.length === 0) return base;
+
+  const existingIds = new Set(base.findings.map(f => f.ruleId));
+  const merged = [
+    ...base.findings,
+    ...siteWideFindings.filter(f => !existingIds.has(f.ruleId)),
+  ];
+
+  const counts = { errors: 0, warnings: 0, notices: 0, passed: 0, unknown: 0, exposureIssues: 0 };
+  const byCategory: TechnicalHealthReport["byCategory"] = {};
+
+  for (const f of merged) {
+    if (!byCategory[f.category]) {
+      byCategory[f.category] = { passed: 0, warn: 0, fail: 0, unknown: 0 };
+    }
+    if (f.status === "pass") {
+      counts.passed++;
+      byCategory[f.category].passed++;
+    } else if (f.status === "unknown") {
+      counts.unknown++;
+      byCategory[f.category].unknown++;
+    } else {
+      if (f.status === "fail") byCategory[f.category].fail++;
+      else byCategory[f.category].warn++;
+      if (f.level === "error") counts.errors++;
+      else if (f.level === "warning") counts.warnings++;
+      else counts.notices++;
+      if (f.category === "security_exposure") counts.exposureIssues++;
+    }
+  }
+
+  return {
+    ...base,
+    findings: merged,
+    counts,
+    byCategory,
+    siteHealthScore: calculateSiteHealthScore(merged, 0.5, CHECK_RULE_VERSION),
+  };
+}
 
 export const CHECK_REGISTRY: CheckDefinition[] = [
   ...SECURITY_EXPOSURE_RULES,

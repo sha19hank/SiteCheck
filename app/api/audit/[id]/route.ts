@@ -69,6 +69,49 @@ export async function GET(
       }
     : null;
 
+  // Paid-only compact Page Explorer rows from multi-page crawl
+  let pages: Array<Record<string, unknown>> = [];
+  if (isPaid) {
+    const { data: pageRows } = await supabase
+      .from("audit_pages")
+      .select("url, final_url, status, depth, source, rendered_with_browser, redirect_count, ttfb_ms, facts, error")
+      .eq("audit_id", data.id)
+      .order("depth", { ascending: true })
+      .limit(500);
+
+    if (pageRows && pageRows.length > 0) {
+      const inboundCounts = new Map<string, number>();
+      for (const row of pageRows) {
+        const links = Array.isArray(row.facts?.internalLinks) ? row.facts.internalLinks as string[] : [];
+        for (const target of links) {
+          if (target !== row.url) inboundCounts.set(target, (inboundCounts.get(target) ?? 0) + 1);
+        }
+      }
+      pages = pageRows.map(row => {
+        const inboundCount = inboundCounts.get(row.url) ?? 0;
+        const internalLinks = Array.isArray(row.facts?.internalLinks) ? row.facts.internalLinks : [];
+        return {
+          url: row.url,
+          finalUrl: row.final_url,
+          status: row.status,
+          depth: row.depth,
+          source: row.source,
+          title: row.facts?.title ?? null,
+          wordCount: row.facts?.bodyWordCount ?? 0,
+          ttfbMs: row.ttfb_ms,
+          redirectCount: row.redirect_count ?? 0,
+          inboundCount,
+          outboundCount: internalLinks.length,
+          isOrphan: row.depth > 0 && row.source !== "seed" && inboundCount === 0,
+          renderedWithBrowser: Boolean(row.rendered_with_browser),
+          missingAltCount: row.facts?.missingAltCount ?? 0,
+          emptyAnchorCount: row.facts?.emptyAnchorCount ?? 0,
+          error: row.error ?? null,
+        };
+      });
+    }
+  }
+
   const response: any = {
     report,
     auditId:     data.id,
@@ -77,6 +120,7 @@ export async function GET(
     technicalHealth: filterTechnicalHealth(data.technical_health, isPaid),
     psiRich: filterPsiRich(data.psi_rich, isPaid),
     cruxData: isPaid ? (data.crux_data ?? null) : null,
+    pages,
     understandingSummary,
     scanScope: {
       pagesDiscovered: data.pages_discovered ?? 1,

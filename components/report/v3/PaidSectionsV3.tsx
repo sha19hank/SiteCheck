@@ -8,6 +8,7 @@ import type {
   V3CruxData,
   V3EvidenceSummary,
   V3Finding,
+  V3PageRow,
 } from "./types";
 
 function statusPill(status: V3Finding["status"]): string {
@@ -46,15 +47,18 @@ export function PaidSectionsV3({
   psiRich,
   cruxData,
   evidenceSummary,
+  pages = [],
 }: {
   report: PartialReport;
   technicalHealth: V3TechnicalHealth;
   psiRich: V3PsiRich | null;
   cruxData: V3CruxData | null;
   evidenceSummary: V3EvidenceSummary | null;
+  pages?: V3PageRow[];
 }) {
   const [statusFilter, setStatusFilter] = useState<"all" | "fail" | "warn" | "pass" | "unknown">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [section6Tab, setSection6Tab] = useState<"checks" | "pages">("checks");
 
   const findings = technicalHealth.findings ?? [];
   const securityFindings = findings.filter(f => f.category === "security_exposure" || f.category === "email_trust");
@@ -126,64 +130,132 @@ export function PaidSectionsV3({
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 6</p>
             <h2 className="text-xl font-bold text-slate-900">Site Health & Multi-Page Audit</h2>
-            <p className="text-xs text-slate-500 mt-1">{findings.length} versioned checks evaluated (v{technicalHealth.ruleVersion}).</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {findings.length} versioned checks (v{technicalHealth.ruleVersion})
+              {pages.length > 0 ? ` · ${pages.length} crawled page(s)` : ""}.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-            >
-              <option value="all">All statuses</option>
-              <option value="fail">Fail</option>
-              <option value="warn">Warn</option>
-              <option value="pass">Pass</option>
-              <option value="unknown">Not measured</option>
-            </select>
-            <select
-              value={categoryFilter}
-              onChange={e => setCategoryFilter(e.target.value)}
-              className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-            >
-              <option value="all">All categories</option>
-              {categories.map(c => (
-                <option key={c} value={c}>{c.replace("_", " ")}</option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {pages.length > 0 && (
+              <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button
+                  onClick={() => setSection6Tab("checks")}
+                  className={cn("px-2.5 py-1 rounded-md font-medium", section6Tab === "checks" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}
+                >
+                  Checks ({findings.length})
+                </button>
+                <button
+                  onClick={() => setSection6Tab("pages")}
+                  className={cn("px-2.5 py-1 rounded-md font-medium", section6Tab === "pages" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}
+                >
+                  Pages ({pages.length})
+                </button>
+              </div>
+            )}
+            {section6Tab === "checks" && (
+              <>
+                <select
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
+                  className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                >
+                  <option value="all">All statuses</option>
+                  <option value="fail">Fail</option>
+                  <option value="warn">Warn</option>
+                  <option value="pass">Pass</option>
+                  <option value="unknown">Not measured</option>
+                </select>
+                <select
+                  value={categoryFilter}
+                  onChange={e => setCategoryFilter(e.target.value)}
+                  className="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                >
+                  <option value="all">All categories</option>
+                  {categories.map(c => (
+                    <option key={c} value={c}>{c.replace("_", " ")}</option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-400 uppercase tracking-wider text-[10px]">
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Check</th>
-                <th className="py-2 pr-3">Category</th>
-                <th className="py-2 pr-3">Measured</th>
-                <th className="py-2">Pages</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredFindings.map(f => (
-                <tr key={f.id}>
-                  <td className="py-2.5 pr-3 whitespace-nowrap">
-                    <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(f.status))}>
-                      {f.status}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    <p className="font-medium text-slate-900">{f.title}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{f.observation}</p>
-                  </td>
-                  <td className="py-2.5 pr-3 capitalize text-slate-600 whitespace-nowrap">{f.category.replace("_", " ")}</td>
-                  <td className="py-2.5 pr-3 text-slate-600 whitespace-nowrap">{f.measuredValue === null ? "—" : String(f.measuredValue)}</td>
-                  <td className="py-2.5 text-slate-600 whitespace-nowrap">{f.pagesAffected}/{f.pagesEvaluated || 1}</td>
+        {section6Tab === "checks" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-400 uppercase tracking-wider text-[10px]">
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Check</th>
+                  <th className="py-2 pr-3">Category</th>
+                  <th className="py-2 pr-3">Measured</th>
+                  <th className="py-2">Pages</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredFindings.map(f => (
+                  <tr key={f.id}>
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(f.status))}>
+                        {f.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <p className="font-medium text-slate-900">{f.title}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{f.observation}</p>
+                    </td>
+                    <td className="py-2.5 pr-3 capitalize text-slate-600 whitespace-nowrap">{f.category.replace("_", " ")}</td>
+                    <td className="py-2.5 pr-3 text-slate-600 whitespace-nowrap">{f.measuredValue === null ? "—" : String(f.measuredValue)}</td>
+                    <td className="py-2.5 text-slate-600 whitespace-nowrap">{f.pagesAffected}/{f.pagesEvaluated || 1}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-400 uppercase tracking-wider text-[10px]">
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">URL & Title</th>
+                  <th className="py-2 pr-3">Depth</th>
+                  <th className="py-2 pr-3">In</th>
+                  <th className="py-2 pr-3">Words</th>
+                  <th className="py-2">TTFB</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pages.map(p => (
+                  <tr key={p.url}>
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <span className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                        p.status !== null && p.status >= 200 && p.status < 300
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-rose-50 text-rose-700 border-rose-200"
+                      )}>
+                        {p.status ?? "ERR"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 max-w-xs">
+                      <p className="font-medium text-slate-900 truncate">{p.url}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {p.title || "No title"}
+                        {p.isOrphan && <span className="ml-2 text-amber-700 font-semibold">· Orphan</span>}
+                        {p.renderedWithBrowser && <span className="ml-2 text-purple-700 font-semibold">· JS</span>}
+                      </p>
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-600">{p.depth}</td>
+                    <td className="py-2.5 pr-3 text-slate-600">{p.inboundCount}</td>
+                    <td className="py-2.5 pr-3 text-slate-600">{p.wordCount}</td>
+                    <td className="py-2.5 text-slate-600 whitespace-nowrap">{p.ttfbMs !== null ? `${p.ttfbMs}ms` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* 7. Core Web Vitals & Speed Lab */}

@@ -103,3 +103,22 @@ export interface V3EvidenceSummary {
   coverage: Record<string, { availableSignals: number; expectedSignals: number; coveragePercentage: number; missingSignals: string[] }> | null;
   sample: Array<{ id: string; category: string; type: string; title: string; confidence: number; sources: string[] }>;
 }
+
+export interface V3PageRow {
+  url: string;
+  finalUrl: string;
+  status: number | null;
+  depth: number;
+  source: string;
+  title: string | null;
+  wordCount: number;
+  ttfbMs: number | null;
+  redirectCount: number;
+  inboundCount: number;
+  outboundCount: number;
+  isOrphan: boolean;
+  renderedWithBrowser: boolean;
+  missingAltCount: number;
+  emptyAnchorCount: number;
+  error: string | null;
+}

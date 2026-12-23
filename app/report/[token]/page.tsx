@@ -28,6 +28,7 @@ import type {
   V3UnderstandingSummary,
   V3ScanScope,
   V3EvidenceSummary,
+  V3PageRow,
 } from "@/components/report/v3/types";
 
 // ─── Share button ─────────────────────────────────────────────────────────────
@@ -573,6 +574,7 @@ function ReportContent() {
   const [understandingSummary, setUnderstandingSummary] = useState<V3UnderstandingSummary | null>(null);
   const [scanScope, setScanScope] = useState<V3ScanScope | null>(null);
   const [evidenceSummary, setEvidenceSummary] = useState<V3EvidenceSummary | null>(null);
+  const [pages, setPages] = useState<V3PageRow[]>([]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -593,6 +595,7 @@ function ReportContent() {
         understandingSummary?: V3UnderstandingSummary | null;
         scanScope?: V3ScanScope | null;
         evidenceSummary?: V3EvidenceSummary | null;
+        pages?: V3PageRow[];
         debugData?: any;
         error?: string;
       }>)
@@ -608,6 +611,7 @@ function ReportContent() {
         if (data.understandingSummary) setUnderstandingSummary(data.understandingSummary);
         if (data.scanScope) setScanScope(data.scanScope);
         if (data.evidenceSummary) setEvidenceSummary(data.evidenceSummary);
+        if (Array.isArray(data.pages)) setPages(data.pages);
         if (data.debugData) setDebugData(data.debugData);
       })
       .catch(() => setError("Failed to load report"))
@@ -659,6 +663,7 @@ function ReportContent() {
         understandingSummary={understandingSummary}
         scanScope={scanScope}
         evidenceSummary={evidenceSummary}
+        pages={pages}
         showPayment={showPayment}
         setShowPayment={setShowPayment}
         justUnlocked={justUnlocked}

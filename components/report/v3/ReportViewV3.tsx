@@ -14,6 +14,7 @@ import type {
   V3UnderstandingSummary,
   V3ScanScope,
   V3EvidenceSummary,
+  V3PageRow,
 } from "./types";
 
 interface ReportViewV3Props {
@@ -26,6 +27,7 @@ interface ReportViewV3Props {
   understandingSummary: V3UnderstandingSummary | null;
   scanScope: V3ScanScope | null;
   evidenceSummary: V3EvidenceSummary | null;
+  pages?: V3PageRow[];
   showPayment: boolean;
   setShowPayment: (v: boolean) => void;
   justUnlocked: boolean;
@@ -45,6 +47,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
     understandingSummary,
     scanScope,
     evidenceSummary,
+    pages = [],
     showPayment,
     setShowPayment,
     justUnlocked,
@@ -175,6 +178,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
                 psiRich={psiRich}
                 cruxData={cruxData}
                 evidenceSummary={evidenceSummary}
+                pages={pages}
               />
             )}
 

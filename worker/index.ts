@@ -13,6 +13,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { runAudit } from "../lib/audit";
 import { crawlWebsite } from "../lib/audit/crawler";
+import { evaluateSiteWideChecks, mergeSiteWideFindings } from "../lib/audit/technical-health";
 import { SupabaseJobRepository, WorkerLoop } from "../lib/jobs";
 import { assertSafeUrl } from "../lib/security/url-guard";
 
@@ -111,6 +112,12 @@ const loop = new WorkerLoop(
 
       pagesDiscovered = crawlResult.pagesDiscovered;
       pagesCrawled = crawlResult.pagesCrawled;
+
+      // Evaluate multi-page site-wide faults and merge into technicalHealth + score
+      if (record.technicalHealth && crawlResult.pages.length > 0) {
+        const siteWideFindings = evaluateSiteWideChecks(crawlResult.pages);
+        record.technicalHealth = mergeSiteWideFindings(record.technicalHealth, siteWideFindings);
+      }
 
       await supabase.from("audit_pages").delete().eq("audit_id", job.auditId);
       if (crawlResult.pages.length > 0) {

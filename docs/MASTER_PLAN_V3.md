@@ -147,8 +147,8 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 | **1** | P1.2 | Check registry (47 rules incl. passive vibe-coder exposure checks + copy-paste fix prompts), PSI mobile+desktop + CrUX, TLS/headers/DNS/robots collectors, Finding contract, Site Health Score | **DONE** |
 | **1** | P1.3 | Restructure report to upgraded 3 free + 8 paid sections, server-side entitlement filter, live polling scan page, honest empty states | **DONE** |
 | **2** | P2.1 | Multi-page crawler (HTTP-first, Playwright fallback for JS shells, robots.txt, URL normalization, loop/trap caps, compact `audit_pages` storage) | **DONE** |
-| **2** | P2.2 | Site-wide checks (duplicates, broken links, orphans, depth, redirect chains, canonicals, sitemap) | **NEXT** |
-| **2** | P2.3 | Comparison, verify-fix, scheduled re-crawls, alert emails | Pending |
+| **2** | P2.2 | Site-wide checks (14 cross-page rules: duplicates, broken links, orphans, depth, redirect chains, canonicals, noindex, empty anchors) + Page Explorer | **DONE** |
+| **2** | P2.3 | Comparison, verify-fix, scheduled re-crawls, alert emails | **NEXT** |
 | **2** | P2.4 | Full PDF export (`@react-pdf/renderer` for zero-cost/portable export) + CSV + white-label | Pending |
 | **3** | P3.1 | Accounts, 1+3 lifetime quota ledger, Turnstile, disposable email blocking, parallel-safe credit reservation | Pending |
 | **3** | P3.2 | Razorpay subscriptions (`Starter/Pro/Agency`) + idempotent webhooks + legal/pricing pages | Pending |
