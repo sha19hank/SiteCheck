@@ -1,4 +1,5 @@
 import type { ScreenshotData } from "@/types";
+import { assertSafeUrl, validateUrlSyntax } from "@/lib/security/url-guard";
 
 // Dynamic import to avoid bundling issues
 async function getBrowser() {
@@ -38,17 +39,27 @@ export async function captureScreenshots(url: string): Promise<ScreenshotData> {
   let browser;
 
   try {
+    await assertSafeUrl(url);
     browser = await getBrowser();
     const page = await browser.newPage();
 
-    // Block heavy resources for speed
+    // Block heavy resources and enforce SSRF validation on navigation/subrequests
     await page.setRequestInterception(true);
-    page.on("request", (req) => {
+    page.on("request", async (req) => {
       const type = req.resourceType();
       if (["media", "font"].includes(type)) {
         req.abort();
-      } else {
+        return;
+      }
+      try {
+        if (req.isNavigationRequest()) {
+          await assertSafeUrl(req.url());
+        } else {
+          validateUrlSyntax(req.url());
+        }
         req.continue();
+      } catch {
+        req.abort();
       }
     });
 

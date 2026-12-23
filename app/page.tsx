@@ -61,7 +61,7 @@ const FEATURES = [
 const STEPS = [
   { num: "01", title: "Paste your URL", body: "Type or paste your website address. That's it — no account needed." },
   { num: "02", title: "We analyse everything", body: "Our engine checks speed, trust signals, clarity, and conversion readiness in parallel." },
-  { num: "03", title: "AI writes your report", body: "Claude AI translates technical findings into a consultant-quality growth report." },
+  { num: "03", title: "Evidence-backed report", body: "Deterministic rules turn verified facts into a clear, prioritized improvement plan." },
   { num: "04", title: "Act on quick wins", body: "Your Top 3 Quick Wins tell you exactly what to fix first and how to do it." },
 ];
 

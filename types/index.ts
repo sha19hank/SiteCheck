@@ -71,20 +71,22 @@ export type PageType =
 // ─── PageSpeed data ───────────────────────────────────────────────────────────
 
 export interface PageSpeedData {
-  performanceScore: number;         // 0–1 from Google
-  mobileScore: number;              // 0–1 from Google
-  lcp: number;                      // seconds
-  fcp: number;                      // seconds
-  cls: number;                      // score
-  speedIndex: number;               // seconds
-  ttfb: number;                     // seconds
+  performanceScore: number;         // 0–1 from Google (0 when unavailable)
+  mobileScore: number;              // 0–1 from Google (0 when unavailable)
+  lcp: number;                      // seconds (0 when unavailable)
+  fcp: number;                      // seconds (0 when unavailable)
+  cls: number;                      // score (0 when unavailable)
+  speedIndex: number;               // seconds (0 when unavailable)
+  ttfb: number;                     // seconds (0 when unavailable)
   hasImages: boolean;
-  imageOptimizationScore: number;   // 0–1
+  imageOptimizationScore: number;   // 0–1 (0 when unavailable)
   renderBlockingResources: number;  // count
   passed: boolean;
+  unavailable?: boolean;
+  errorReason?: string;
 }
 
-// ─── AI report (Layer 3 output — Claude) ─────────────────────────────────────
+// ─── Report narrative (Layer 3 output — deterministic templates) ─────────────
 
 export interface QuickWin {
   title: string;
@@ -304,6 +306,8 @@ export interface ScrapeDiagnostics {
   scrapeSnapshot: ScrapeSnapshot;
   extractionSources: Record<string, string>;
   extractionCoverage: Record<string, boolean>;
+  /** True when the raw HTML appears to be a client-rendered JS shell */
+  isJsShell?: boolean;
 }
 
 export interface AuditRecord {

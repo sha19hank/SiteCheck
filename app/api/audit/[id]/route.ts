@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import type { PartialReport, SectionInsight } from "@/types";
+import { filterConsultantReport, filterSectionInsights } from "@/lib/security/entitlements";
+import type { PartialReport } from "@/types";
 
 export async function GET(
   _req: NextRequest,
@@ -24,6 +25,8 @@ export async function GET(
     return NextResponse.json({ error: "Report not found" }, { status: 404 });
   }
 
+  const isPaid = Boolean(data.is_paid);
+
   const report: PartialReport = {
     domain: data.domain,
     url: data.url,
@@ -31,13 +34,8 @@ export async function GET(
     consultantSummary: data.ai_report?.consultantSummary || "",
     overallNarrative: data.ai_report?.overallNarrative || "",
     quickWins: data.ai_report?.quickWins || [],
-    sectionInsights: data.ai_report?.sectionInsights || {
-      performance: null,
-      trust: null,
-      clarity: null,
-      conversion: null,
-    },
-    isPaid: data.is_paid,
+    sectionInsights: filterSectionInsights(data.ai_report?.sectionInsights, isPaid),
+    isPaid,
     createdAt: data.created_at,
     aiAvailable: data.ai_available,
     fallbackUsed: data.fallback_used,
@@ -45,7 +43,7 @@ export async function GET(
     aiFailureReasonMessage: data.ai_failure_reason_message,
     auditConfidence: data.audit_confidence,
     scrapeDiagnostics: data.scrape_diagnostics,
-    consultantReport: data.consultant_report,
+    consultantReport: filterConsultantReport(data.consultant_report, isPaid) ?? undefined,
   };
 
   const response: any = {

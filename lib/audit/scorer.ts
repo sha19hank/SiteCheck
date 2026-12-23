@@ -22,6 +22,22 @@ function scorePerformance(ps: PageSpeedData, scraped: ScrapedData): DimensionSco
     findings.push({ id: "perf_no_viewport", title: "Missing Mobile Viewport", description: "No viewport meta tag was found. Site will not render correctly on mobile devices.", severity: "critical", category: "performance", priority: 95, evidence: [], source: "meta" });
   }
 
+  // If PageSpeed measurement is unavailable, do NOT fabricate scores or fail checks.
+  if (!ps.passed || ps.unavailable) {
+    findings.push({
+      id: "perf_unavailable",
+      title: "PageSpeed Metrics Unavailable",
+      description: `Google PageSpeed Insights could not be measured (${ps.errorReason || "API unavailable"}). Performance metrics are unknown, not failed.`,
+      severity: "pass",
+      category: "performance",
+      priority: 10,
+      evidence: [],
+      source: "pagespeed",
+    });
+    const score = calculateDimensionScore("performance", findings, scraped.pageType);
+    return { score, label: scoreLabel(score), findings };
+  }
+
   // LCP
   if (ps.lcp > 4.0) {
     findings.push({ id: "perf_lcp_poor", title: "Poor Largest Contentful Paint (LCP)", description: "The largest visible element takes too long to load, causing users to bounce.", severity: scraped.pageType === "ecommerce" ? "critical" : "high", category: "performance", priority: 90, evidence: [`LCP: ${ps.lcp.toFixed(1)}s`], source: "pagespeed" });
@@ -73,10 +89,18 @@ function scorePerformance(ps: PageSpeedData, scraped: ScrapedData): DimensionSco
 }
 
 // ─── Trust scoring ───────────────────────────────────────────────────────────
-function scoreTrust(scraped: ScrapedData): DimensionScore {
+function scoreTrust(scraped: ScrapedData, finalUrl?: string): DimensionScore {
   const findings: CanonicalFinding[] = [];
 
-  findings.push({ id: "trust_ssl", title: "Active SSL Certificate", description: "Site is secure.", severity: "pass", category: "trust", priority: 10, evidence: [], source: "network" });
+  if (finalUrl) {
+    let isHttps = false;
+    try { isHttps = new URL(finalUrl).protocol === "https:"; } catch { isHttps = false; }
+    if (isHttps) {
+      findings.push({ id: "trust_ssl", title: "HTTPS Enabled", description: "The page was served over HTTPS. Full certificate expiry verification will be added in P1.2.", severity: "pass", category: "trust", priority: 10, evidence: [finalUrl], source: "network" });
+    } else {
+      findings.push({ id: "trust_no_ssl", title: "Site Not Served Over HTTPS", description: "The final URL uses HTTP instead of HTTPS, exposing visitor traffic and hurting trust.", severity: "critical", category: "trust", priority: 95, evidence: [finalUrl], source: "network" });
+    }
+  }
 
   if (!scraped.hasPhone) {
     if (scraped.pageType === "local_business" || scraped.pageType === "service_business") {
@@ -305,10 +329,11 @@ function scoreLabel(score: number): ScoreLabel {
 // ─── Main export ─────────────────────────────────────────────────────────────
 export function calculateScores(
   scraped: ScrapedData,
-  pageSpeed: PageSpeedData
+  pageSpeed: PageSpeedData,
+  finalUrl?: string
 ): AuditScores {
   const performance = scorePerformance(pageSpeed, scraped);
-  const trust       = scoreTrust(scraped);
+  const trust       = scoreTrust(scraped, finalUrl);
   const clarity     = scoreClarity(scraped);
   const conversion  = scoreConversion(scraped);
 

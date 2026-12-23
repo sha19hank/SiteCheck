@@ -2,12 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { runAudit } from "@/lib/audit";
 import { createServiceClient } from "@/lib/supabase/server";
 import { normalizeUrl, extractDomain } from "@/lib/utils";
-import type { AuditResponse, PartialReport, AuditRecord, SectionInsight } from "@/types";
+import { assertSafeUrl, UnsafeUrlError } from "@/lib/security/url-guard";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
+import { filterConsultantReport, filterSectionInsights } from "@/lib/security/entitlements";
+import type { AuditResponse, PartialReport, AuditRecord } from "@/types";
 
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
+    // Basic per-IP flood protection (backed by Postgres ledger in P3.1)
+    const clientIp = extractClientIp(req.headers);
+    const rate = checkRateLimit(`audit:${clientIp}`, 10, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many audit requests. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json() as { url?: string; email?: string };
     const { url: rawUrl, email } = body;
 
@@ -18,12 +31,12 @@ export async function POST(req: NextRequest) {
     const url = normalizeUrl(rawUrl);
     const domain = extractDomain(url);
 
-    try { new URL(url); } catch {
-      return NextResponse.json({ error: "Please enter a valid website URL" }, { status: 400 });
-    }
-
-    if (/localhost|127\.0\.0|192\.168\.|10\.\d|::1/.test(url)) {
-      return NextResponse.json({ error: "Private URLs cannot be audited" }, { status: 400 });
+    // Full SSRF validation (protocol, ports, credentials, private/metadata IPs, DNS)
+    try {
+      await assertSafeUrl(url);
+    } catch (err) {
+      const msg = err instanceof UnsafeUrlError ? err.message : "Invalid or unsafe URL";
+      return NextResponse.json({ error: msg }, { status: 400 });
     }
 
     let supabase: Awaited<ReturnType<typeof createServiceClient>> | null = null;
@@ -185,15 +198,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function findInsight(insights: SectionInsight[] | undefined, dim: string): SectionInsight | null {
-  return insights?.find((s: SectionInsight) => s.dimension === dim) ?? null;
-}
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  // ... skipping down to PartialReport builders ...
 function buildPartialReportFromRow(row: Record<string, any>): PartialReport {
   const scores = row.scores;
   const ai = row.ai_report;
+  const isPaid = Boolean(row.is_paid);
   return {
     domain: row.domain,
     url:    row.url,
@@ -201,14 +210,9 @@ function buildPartialReportFromRow(row: Record<string, any>): PartialReport {
     consultantSummary: ai?.consultantSummary || "",
     overallNarrative:  ai?.overallNarrative || "",
     quickWins:         ai?.quickWins || [],
-    sectionInsights: {
-      performance: findInsight(ai?.sectionInsights, "performance"),
-      trust:       findInsight(ai?.sectionInsights, "trust"),
-      clarity:     row.is_paid ? findInsight(ai?.sectionInsights, "clarity") : null,
-      conversion:  row.is_paid ? findInsight(ai?.sectionInsights, "conversion") : null,
-    },
-    consultantReport: row.consultant_report,
-    isPaid:    row.is_paid,
+    sectionInsights:   filterSectionInsights(ai?.sectionInsights, isPaid),
+    consultantReport:  filterConsultantReport(row.consultant_report, isPaid) ?? undefined,
+    isPaid,
     createdAt: row.created_at,
   };
 }
@@ -222,13 +226,8 @@ function buildPartialReportFromRecord(record: AuditRecord): PartialReport {
     consultantSummary: ai?.consultantSummary || "",
     overallNarrative:  ai?.overallNarrative || "",
     quickWins:         ai?.quickWins || [],
-    sectionInsights: {
-      performance: findInsight(ai?.sectionInsights, "performance"),
-      trust:       findInsight(ai?.sectionInsights, "trust"),
-      clarity:     null,
-      conversion:  null,
-    },
-    consultantReport: record.consultantReport,
+    sectionInsights:   filterSectionInsights(ai?.sectionInsights, false),
+    consultantReport:  filterConsultantReport(record.consultantReport, false) ?? undefined,
     isPaid:    false,
     createdAt: record.createdAt,
   };

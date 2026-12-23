@@ -47,7 +47,7 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   const classification = reconcileClassification(deterministicClassification, websiteUnderstanding, scrapeDiagnostics, wuResult.log);
   
   // ── Layer 2: Deterministic scoring (Base Findings) ────────────────────────
-  const scores = calculateScores(scrapedData, pageSpeedData);
+  const scores = calculateScores(scrapedData, pageSpeedData, scrapeDiagnostics.finalUrl || url);
 
   // ── Phase 2: Category Audit ───────────────────────────────────────────────
   const catStart = performance.now();
@@ -120,9 +120,9 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
 
   const aiLogs = [wuResult.log, geResult.log];
 
-  // Phase 0 metrics
+  // Phase 0 metrics — deterministic core runs zero LLM calls
   const fallbackUsed = aiLogs.some(l => l.fallbackUsed);
-  const aiAvailable = !fallbackUsed;
+  const aiAvailable = false;
   
   let aiFailureReasonCode: any = null;
   let aiFailureReasonMessage: string | null = null;

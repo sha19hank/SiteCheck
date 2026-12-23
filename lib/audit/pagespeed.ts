@@ -11,40 +11,58 @@ export async function fetchPageSpeed(url: string): Promise<PageSpeedData> {
     ...(apiKey ? { key: apiKey } : {}),
   });
 
-  let data: Record<string, unknown>;
+  let data: Record<string, unknown> | null = null;
+  let lastError = "PageSpeed Insights unavailable";
 
-  try {
-    const res = await fetch(`${PAGESPEED_API}?${params}`, {
-      signal: AbortSignal.timeout(30000),
-    });
+  // 1 initial attempt + 1 retry for transient 429/5xx/network errors
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`${PAGESPEED_API}?${params}`, {
+        signal: AbortSignal.timeout(25000),
+      });
 
-    if (!res.ok) {
-      // Fallback to estimated data if API fails
-      return fallbackPageSpeedData();
+      if (res.ok) {
+        data = await res.json() as Record<string, unknown>;
+        break;
+      }
+
+      lastError = `PSI HTTP ${res.status}`;
+      const retryable = res.status === 429 || res.status >= 500;
+      if (!retryable || attempt === 1) {
+        return unavailablePageSpeedData(lastError);
+      }
+      await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network error";
+      if (attempt === 1) {
+        return unavailablePageSpeedData(lastError);
+      }
+      await new Promise(r => setTimeout(r, 1000));
     }
+  }
 
-    data = await res.json() as Record<string, unknown>;
-  } catch {
-    return fallbackPageSpeedData();
+  if (!data) {
+    return unavailablePageSpeedData(lastError);
   }
 
   try {
     const cats = (data.lighthouseResult as Record<string, unknown>)?.categories as Record<string, unknown>;
-    const audits = (data.lighthouseResult as Record<string, unknown>)?.audits as Record<string, Record<string, unknown>>;
+    const rawAudits = (data.lighthouseResult as Record<string, unknown>)?.audits as Record<string, Record<string, unknown>> | undefined;
 
-    const performanceScore = ((cats?.performance as Record<string, unknown>)?.score as number) ?? 0.5;
-    const lcp  = getNumericValue(audits, "largest-contentful-paint", 3.5);
-    const fcp  = getNumericValue(audits, "first-contentful-paint", 2.0);
-    const cls  = getNumericValue(audits, "cumulative-layout-shift", 0.1);
-    const si   = getNumericValue(audits, "speed-index", 4.0);
-    const ttfb = getNumericValue(audits, "server-response-time", 0.5);
+    const perfScoreRaw = (cats?.performance as Record<string, unknown>)?.score;
+    const performanceScore = typeof perfScoreRaw === "number" ? perfScoreRaw : 0;
+    const lcp  = getNumericValue(rawAudits, "largest-contentful-paint", 0);
+    const fcp  = getNumericValue(rawAudits, "first-contentful-paint", 0);
+    const cls  = getNumericValue(rawAudits, "cumulative-layout-shift", 0);
+    const si   = getNumericValue(rawAudits, "speed-index", 0);
+    const ttfb = getNumericValue(rawAudits, "server-response-time", 0);
 
-    const imageAudit = audits?.["uses-optimized-images"];
-    const imageOptimizationScore = imageAudit?.score != null
+    const imageAudit = rawAudits?.["uses-optimized-images"];
+    const imageOptimizationScore = typeof imageAudit?.score === "number"
       ? (imageAudit.score as number)
-      : 0.7;
+      : 0;
 
-    const renderBlocking = audits?.["render-blocking-resources"];
+    const renderBlocking = rawAudits?.["render-blocking-resources"];
     const renderBlockingResources = (renderBlocking?.details as Record<string, unknown[]> | undefined)?.items?.length ?? 0;
 
     return {
@@ -55,13 +73,14 @@ export async function fetchPageSpeed(url: string): Promise<PageSpeedData> {
       cls,
       speedIndex: si,
       ttfb,
-      hasImages: true,
+      hasImages: Boolean(imageAudit),
       imageOptimizationScore,
       renderBlockingResources,
       passed: true,
+      unavailable: false,
     };
-  } catch {
-    return fallbackPageSpeedData();
+  } catch (err) {
+    return unavailablePageSpeedData(err instanceof Error ? err.message : "Invalid PSI payload");
   }
 }
 
@@ -78,19 +97,21 @@ function getNumericValue(
   return raw;
 }
 
-function fallbackPageSpeedData(): PageSpeedData {
-  // Conservative estimates when the API is unavailable
+function unavailablePageSpeedData(errorReason: string): PageSpeedData {
+  // Never fabricate measurements when PSI fails — mark explicitly unavailable.
   return {
-    performanceScore: 0.6,
-    mobileScore: 0.6,
-    lcp: 3.2,
-    fcp: 1.8,
-    cls: 0.08,
-    speedIndex: 3.5,
-    ttfb: 0.45,
-    hasImages: true,
-    imageOptimizationScore: 0.65,
-    renderBlockingResources: 2,
+    performanceScore: 0,
+    mobileScore: 0,
+    lcp: 0,
+    fcp: 0,
+    cls: 0,
+    speedIndex: 0,
+    ttfb: 0,
+    hasImages: false,
+    imageOptimizationScore: 0,
+    renderBlockingResources: 0,
     passed: false,
+    unavailable: true,
+    errorReason,
   };
 }

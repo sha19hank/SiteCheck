@@ -1,5 +1,7 @@
 import * as cheerio from "cheerio";
 import type { ScrapedData, PageType, ScrapeDiagnostics, ScrapeSnapshot } from "@/types";
+import { safeFetch, assertSafeUrl, validateUrlSyntax } from "@/lib/security/url-guard";
+import { detectJsShell } from "./js-shell";
 
 const TRUST_KEYWORDS = [
   "testimonial", "review", "stars", "rated", "customer", "client",
@@ -60,105 +62,133 @@ export async function scrapeUrl(url: string): Promise<{ scrapedData: ScrapedData
   let challengeDetected = false;
   let captchaDetected = false;
   let accessDeniedDetected = false;
+  let isJsShell = false;
   let failureReasonCode: ScrapeDiagnostics["failureReasonCode"] = null;
   const scrapeNotes: string[] = [];
   const extractionSources: Record<string, string> = {};
   const extractionCoverage: Record<string, boolean> = {};
 
-  let browser;
+  // Validate initial URL before any network activity
+  await assertSafeUrl(url);
 
+  // ── Pass 1: HTTP-first fetch (fast, zero-browser cost) ────────────────────
+  let needsBrowser = false;
   try {
-    browser = await getBrowser();
-    const page = await browser.newPage();
-    
-    await page.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36");
-    await page.setExtraHTTPHeaders({
-      "Accept-Language": "en-US,en;q=0.9",
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-      "sec-ch-ua": '"Google Chrome";v="119", "Chromium";v="119", "Not?A_Brand";v="24"',
-      "sec-ch-ua-mobile": "?0",
-      "sec-ch-ua-platform": '"Windows"',
-      "upgrade-insecure-requests": "1"
+    const rawRes = await safeFetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; SiteCheckBot/1.0; +https://sitecheck.ai)",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      timeoutMs: 12000,
+      maxRedirects: 5,
+      maxBytes: 2 * 1024 * 1024,
     });
-    // Set a realistic viewport
-    await page.setViewport({ width: 1366, height: 768 });
+    html = rawRes.body;
+    renderedHtml = html;
+    httpStatus = rawRes.status;
+    finalUrl = rawRes.finalUrl;
+    redirectCount = rawRes.redirectCount;
+    if (httpStatus === 403 || httpStatus === 401) accessDeniedDetected = true;
 
-    // Bypass basic webdriver detection
-    await page.evaluateOnNewDocument(() => {
-      Object.defineProperty(navigator, 'webdriver', { get: () => false });
-    });
-
-    page.on("pageerror", (err) => { pageErrors++; });
-    page.on("requestfailed", (req) => { pageErrors++; });
-
-    // Block heavy resources
-    await page.setRequestInterception(true);
-    page.on("request", (req) => {
-      if (req.isNavigationRequest() && req.redirectChain().length > redirectCount) {
-        redirectCount = req.redirectChain().length;
-      }
-      
-      const type = req.resourceType();
-      const urlString = req.url().toLowerCase();
-      
-      const blockAnalytics = urlString.includes('google-analytics') || urlString.includes('mixpanel') || urlString.includes('segment.com');
-      
-      if (["image", "media", "font"].includes(type) || blockAnalytics) {
-        blockedRequests++;
-        req.abort();
-      } else {
-        req.continue();
-      }
-    });
-
-    const response = await page.goto(url, { waitUntil: "networkidle2", timeout: 15000 });
-    
-    if (response) {
-      httpStatus = response.status();
-      finalUrl = page.url();
-      if (httpStatus === 403 || httpStatus === 401) accessDeniedDetected = true;
+    const shellCheck = detectJsShell(html);
+    isJsShell = shellCheck.isJsShell;
+    if (isJsShell) {
+      needsBrowser = true;
+      scrapeNotes.push(`JS shell detected: ${shellCheck.reasons.join("; ")}`);
+    } else if (html.length < 500 && !accessDeniedDetected) {
+      needsBrowser = true;
+      scrapeNotes.push("Raw HTML too small; attempting headless render");
+    } else {
+      scrapeNotes.push("Parsed from HTTP response (no headless browser needed)");
     }
+  } catch (fetchErr: any) {
+    scrapeNotes.push(`HTTP fetch failed: ${fetchErr.message}`);
+    if (fetchErr?.name === "UnsafeUrlError") {
+      throw fetchErr;
+    }
+    needsBrowser = true;
+  }
 
-    // Pass 1: Rendered DOM
-    renderedHtml = await page.content();
-    
-    // Fallback: raw HTML from fetch if rendered is too small, though rendered should be fine.
-    // Actually, let's just do a fetch as well to simulate Pass 1 if needed, or rely on page.content()
+  // ── Pass 2: Headless browser ONLY for JS shells or empty responses ────────
+  let browser;
+  if (needsBrowser && !accessDeniedDetected) {
     try {
-      const rawRes = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(5000) });
-      html = await rawRes.text();
-    } catch {
-      html = renderedHtml; // Fallback to whatever puppeteer got
-    }
+      browser = await getBrowser();
+      const page = await browser.newPage();
 
-    // Check challenges
-    if (renderedHtml.includes('cf-browser-verification') || renderedHtml.includes('cloudflare')) {
-      challengeDetected = true;
-      scrapeNotes.push("Detected Cloudflare challenge");
-    }
-    if (renderedHtml.includes('g-recaptcha') || renderedHtml.includes('hcaptcha')) {
-      captchaDetected = true;
-      scrapeNotes.push("Detected CAPTCHA challenge");
-    }
+      await page.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36");
+      await page.setExtraHTTPHeaders({
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+      });
+      await page.setViewport({ width: 1366, height: 768 });
 
-  } catch (err: any) {
-    scrapeNotes.push(`Puppeteer failed: ${err.message}`);
-    failureReasonCode = err.message.includes("timeout") ? "TIMEOUT" : "JS_RENDER_FAILED";
-    
-    // Fallback to fetch
-    try {
-      const rawRes = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000) });
-      html = await rawRes.text();
-      renderedHtml = html; // Assume rendered is same as raw
-      httpStatus = rawRes.status;
-    } catch (fetchErr: any) {
-      scrapeNotes.push(`Fetch fallback also failed: ${fetchErr.message}`);
-      failureReasonCode = "UNKNOWN";
+      page.on("pageerror", () => { pageErrors++; });
+      page.on("requestfailed", () => { pageErrors++; });
+
+      // Block heavy resources AND enforce SSRF check on every navigation/subrequest
+      await page.setRequestInterception(true);
+      page.on("request", async (req) => {
+        if (req.isNavigationRequest() && req.redirectChain().length > redirectCount) {
+          redirectCount = req.redirectChain().length;
+        }
+
+        const type = req.resourceType();
+        const reqUrl = req.url();
+        const urlString = reqUrl.toLowerCase();
+        const blockAnalytics = urlString.includes('google-analytics') || urlString.includes('mixpanel') || urlString.includes('segment.com');
+
+        if (["image", "media", "font"].includes(type) || blockAnalytics) {
+          blockedRequests++;
+          req.abort();
+          return;
+        }
+
+        // Block private/internal URLs on redirects and subrequests
+        try {
+          if (req.isNavigationRequest()) {
+            await assertSafeUrl(reqUrl);
+          } else {
+            validateUrlSyntax(reqUrl);
+          }
+          req.continue();
+        } catch {
+          blockedRequests++;
+          req.abort();
+        }
+      });
+
+      const response = await page.goto(url, { waitUntil: "networkidle2", timeout: 15000 });
+
+      if (response) {
+        httpStatus = response.status();
+        finalUrl = page.url();
+        await assertSafeUrl(finalUrl);
+        if (httpStatus === 403 || httpStatus === 401) accessDeniedDetected = true;
+      }
+
+      renderedHtml = await page.content();
+      scrapeNotes.push("Rendered DOM captured via headless browser");
+    } catch (err: any) {
+      scrapeNotes.push(`Headless render failed: ${err.message}`);
+      failureReasonCode = err.message?.includes("timeout") ? "TIMEOUT" : "JS_RENDER_FAILED";
+    } finally {
+      if (browser) {
+        try { await browser.close(); } catch {}
+      }
     }
-  } finally {
-    if (browser) {
-      try { await browser.close(); } catch {}
-    }
+  }
+
+  // Check challenges on whichever HTML we obtained
+  const challengeTarget = renderedHtml || html;
+  if (challengeTarget.includes('cf-browser-verification') || challengeTarget.includes('cf-challenge')) {
+    challengeDetected = true;
+    scrapeNotes.push("Detected Cloudflare challenge");
+  }
+  if (challengeTarget.includes('g-recaptcha') || challengeTarget.includes('hcaptcha')) {
+    captchaDetected = true;
+    scrapeNotes.push("Detected CAPTCHA challenge");
   }
 
   // Determine what to parse
@@ -378,6 +408,12 @@ export async function scrapeUrl(url: string): Promise<{ scrapedData: ScrapedData
   else if (challengeDetected) failureReasonCode = "CLOUDFLARE_CHALLENGE";
   else if (captchaDetected) failureReasonCode = "CAPTCHA";
 
+  // Guard against misclassifying an unrendered JS shell as "missing" everything
+  if (isJsShell && bodyWordCount < 25) {
+    scrapeQuality = "LOW";
+    scrapeNotes.push("Low coverage: page remained a JS shell after fetch/render attempt");
+  }
+
   const scrapeSnapshot: ScrapeSnapshot = {
     title,
     metaDescription,
@@ -411,6 +447,7 @@ export async function scrapeUrl(url: string): Promise<{ scrapedData: ScrapedData
     scrapeSnapshot,
     extractionSources,
     extractionCoverage,
+    isJsShell,
   };
 
   return { scrapedData, scrapeDiagnostics };

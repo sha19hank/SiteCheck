@@ -37,8 +37,14 @@ export async function GET(
       );
     }
 
-    const isFree = !data.is_paid;
-    
+    // Server-side entitlement check: never export locked reports
+    if (!data.is_paid) {
+      return NextResponse.json(
+        { success: false, stage: "ENTITLEMENT", reason: "Full PDF export requires an unlocked report or active subscription." },
+        { status: 403 }
+      );
+    }
+
     stage = "PUPPETEER_LAUNCH";
     // Initialize Puppeteer
     const isLocal = process.env.NODE_ENV === "development";
@@ -66,11 +72,20 @@ export async function GET(
     stage = "PDF_GENERATION";
     const page = await browser.newPage();
     
-    // Construct the absolute URL to the report page
-    const protocol = req.headers.get("x-forwarded-proto") || "http";
-    const host = req.headers.get("host") || "localhost:3000";
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || `${protocol}://${host}`;
-    const targetUrl = `${baseUrl}/report/${id}?print=true`;
+    // Construct target URL strictly from configured app origin (never trust Host header)
+    const configuredOrigin =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.NODE_ENV === "development" ? "http://127.0.0.1:3000" : "");
+    if (!configuredOrigin) {
+      await browser.close();
+      return NextResponse.json(
+        { success: false, stage: "CONFIG", reason: "NEXT_PUBLIC_APP_URL is not configured." },
+        { status: 500 }
+      );
+    }
+    const baseUrl = configuredOrigin.replace(/\/+$/, "");
+    const safeToken = encodeURIComponent(data.share_token || id);
+    const targetUrl = `${baseUrl}/report/${safeToken}?print=true`;
     
     await page.goto(targetUrl, { waitUntil: "networkidle0", timeout: 45000 });
     

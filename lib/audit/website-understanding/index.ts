@@ -55,7 +55,9 @@ export function buildWebsiteUnderstanding(facts: StructuralFacts): WebsiteUnders
   const navigation = analyzeNavigation(features);
   const conversion = analyzeConversion(features);
   const trust = analyzeTrust(features);
-  const technical = analyzeTechnical(features, facts.performance);
+  const firstPage = Object.values(facts.pages)[0];
+  const hasViewport = firstPage?.technicalMetrics.hasViewport.value ?? false;
+  const technical = analyzeTechnical(features, facts.performance, hasViewport);
 
   // 4. Relationship Graph
   const relationships = analyzeRelationships(features);
@@ -168,6 +170,7 @@ export function buildWebsiteUnderstanding(facts: StructuralFacts): WebsiteUnders
       step: "website_understanding",
       status: "Success",
       fallbackUsed: false,
+      aiStatus: "AI_DISABLED",
     }
   };
 }

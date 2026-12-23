@@ -1,0 +1,88 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  filterConsultantReport,
+  filterSectionInsights,
+  safeCompareSignatures,
+} from "../lib/security/entitlements.ts";
+import { checkRateLimit } from "../lib/security/rate-limit.ts";
+
+describe("entitlement filtering", () => {
+  it("hides clarity and conversion insights for unpaid reports", () => {
+    const insights = [
+      { dimension: "performance", summary: "p", keyFinding: "p", positives: [], improvements: [] },
+      { dimension: "trust", summary: "t", keyFinding: "t", positives: [], improvements: [] },
+      { dimension: "clarity", summary: "SECRET_CLARITY", keyFinding: "c", positives: [], improvements: [] },
+      { dimension: "conversion", summary: "SECRET_CONV", keyFinding: "v", positives: [], improvements: [] },
+    ];
+    const free = filterSectionInsights(insights as never, false);
+    assert.equal(free.performance?.summary, "p");
+    assert.equal(free.trust?.summary, "t");
+    assert.equal(free.clarity, null);
+    assert.equal(free.conversion, null);
+
+    const paid = filterSectionInsights(insights as never, true);
+    assert.equal(paid.clarity?.summary, "SECRET_CLARITY");
+    assert.equal(paid.conversion?.summary, "SECRET_CONV");
+  });
+
+  it("strips locked consultant report sections and arrays when unpaid", () => {
+    const mockReport = {
+      reportSections: [
+        { id: "audit-snapshot", title: "Snapshot" },
+        { id: "executive-summary", title: "Exec" },
+        { id: "evidence-ledger", title: "LOCKED" },
+        { id: "roadmap-builder", title: "LOCKED" },
+      ],
+      growthOpportunities: [{ id: "1" }, { id: "2" }, { id: "3" }, { id: "4" }, { id: "5" }],
+      evidenceLedger: [{ finding: "secret" }],
+      priorityMatrix: {
+        immediateWins: [{ id: "secret" }],
+        strategicProjects: [],
+        optionalImprovements: [],
+        deprioritize: [],
+      },
+      thirtyDayActionPlan: [{ week: "Week 1" }],
+      ninetyDayRoadmap: [{ week: "Month 1" }],
+      evaluatedGaps: [{ id: "gap" }],
+      reasoningTraces: { rootCauses: [] },
+      notRecommendedItems: [{ id: "nr" }],
+    };
+
+    const filtered = filterConsultantReport(mockReport as never, false)!;
+    assert.deepEqual(
+      filtered.reportSections?.map(s => s.id),
+      ["audit-snapshot", "executive-summary"]
+    );
+    assert.equal(filtered.growthOpportunities.length, 3);
+    assert.equal(filtered.evidenceLedger.length, 0);
+    assert.equal(filtered.priorityMatrix.immediateWins.length, 0);
+    assert.equal(filtered.thirtyDayActionPlan.length, 0);
+    assert.equal(filtered.ninetyDayRoadmap.length, 0);
+    assert.equal(filtered.evaluatedGaps, undefined);
+    assert.equal(filtered.reasoningTraces, undefined);
+    assert.equal(filtered.notRecommendedItems, undefined);
+
+    const full = filterConsultantReport(mockReport as never, true)!;
+    assert.equal(full.reportSections?.length, 4);
+    assert.equal(full.growthOpportunities.length, 5);
+  });
+
+  it("compares HMAC signatures safely", () => {
+    assert.equal(safeCompareSignatures("abc123", "abc123"), true);
+    assert.equal(safeCompareSignatures("abc123", "abc124"), false);
+    assert.equal(safeCompareSignatures("short", "longer"), false);
+    assert.equal(safeCompareSignatures("", ""), false);
+  });
+});
+
+describe("rate-limit", () => {
+  it("enforces max requests per window and resets after window expires", () => {
+    const key = "test-ip-" + Math.random();
+    const start = 1_000_000;
+    assert.equal(checkRateLimit(key, 2, 10_000, start).allowed, true);
+    assert.equal(checkRateLimit(key, 2, 10_000, start + 100).allowed, true);
+    assert.equal(checkRateLimit(key, 2, 10_000, start + 200).allowed, false);
+    assert.equal(checkRateLimit(key, 2, 10_000, start + 10_001).allowed, true);
+  });
+});

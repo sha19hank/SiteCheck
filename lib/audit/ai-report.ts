@@ -1,159 +1,17 @@
-import { GoogleGenAI } from "@google/genai";
 import type {
   AuditScores, ScrapedData, PageSpeedData,
-  AIReport, QuickWin, SectionInsight, ScreenshotData, PageType,
+  AIReport, QuickWin, ScreenshotData, PageType,
 } from "@/types";
 
-// Initialize cautiously so it doesn't crash on import if key is missing
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "missing" });
-
-// ─── Industry context blocks injected into the prompt ─────────────────────────
-const INDUSTRY_CONTEXT: Record<PageType, string> = {
-  service_business: `Service business (agency/consultant). Key: trust signals (testimonials, contact info), clear services. Visitors evaluate trust.`,
-  ecommerce: `Ecommerce. Key: product clarity, trust badges, shipping info, reviews. Visitors evaluate security.`,
-  saas: `SaaS. Key: clear value prop, free trial CTA above fold, pricing transparency. Specificity beats generic claims.`,
-  portfolio: `Portfolio. Key: contact info, case studies, authentic voice, 'hire me' CTA.`,
-  local_business: `Local business (restaurant/clinic/shop). Key: address, phone, hours, Google Maps, local reviews.`,
-  blog: `Blog. Key: email signup, related content, author identity. Goal: audience building.`,
-  unknown: `General business. Apply universal best practices: clear value prop, contact info, social proof, primary CTA.`,
-};
-
-// ─── System prompt ─────────────────────────────────────────────────────────────
-const SYSTEM_INSTRUCTION = `You are an elite, highly-paid website growth consultant reviewing a client's site.
-STRICT RULES:
-1. Only explain issues in the findings JSON. NO hallucinations.
-2. NO technical jargon (e.g. translate LCP -> "time for main content to appear").
-3. TONE & CAUTION: Use nuanced, conditional phrasing for missing elements (e.g., "We couldn't clearly identify a primary CTA..." rather than "You have no CTA"). Do not make absolute claims when confidence is low.
-4. COMMUNICATION ANALYSIS: Describe how users psychologically experience the page. If the body word count is low, mention if the offer is clear. If it is a wall of text, point out the cognitive overload.
-5. VALUE PROPOSITION: Explicitly critique the provided H1. Is it a generic buzzword salad? Does it clearly state what they do and who it is for?
-6. TRUST FLOW: Analyze how they sequence trust. Point out friction if they ask for the sale/contact before proving value with social proof.
-7. Explain WHY things matter using psychological hooks (e.g., "Visitors may hesitate when...", "Trust is broken when...").
-8. POSITIVE REINFORCEMENT: Acknowledge at least 1-2 things they are doing right (e.g., "Your site establishes a clean first impression") to build trust and emotional balance.
-9. BLUF SUMMARY: Start the consultantSummary with the single biggest business bottleneck (the "Bottom Line Up Front"). Do not just list issues; tell a strategic story.
-10. Prioritize business impact: trust/contact info > minor technical issues.
-11. Generate EXACTLY 3 quick wins ranked by business impact. effortLevel: "easy", "medium", "involved".
-12. Avoid repetitive phrasing. Use varied sentence structures and avoid starting every tip with "Add" or "Fix".
-13. Output strictly as JSON.`;
-
-const JSON_SCHEMA_SKELETON = `
-{
-  "consultantSummary": "3-4 sentences personalized to site/industry",
-  "overallNarrative": "1 punchy headline sentence, max 12 words",
-  "quickWins": [
-    {
-      "title": "max 8 words",
-      "whyItMatters": "2-3 sentences, business-focused psychological explanation",
-      "howToFix": "specific, actionable, mention tools",
-      "category": "performance|trust|clarity|conversion",
-      "effortLevel": "easy|medium|involved"
-    }
-  ],
-  "sectionInsights": [
-    {
-      "dimension": "performance|trust|clarity|conversion",
-      "summary": "2-3 sentence consultant paragraph",
-      "keyFinding": "1 sentence, most important takeaway",
-      "positives": ["plain English, what is working"],
-      "improvements": ["plain English, what needs work"]
-    }
-  ]
-}
-`;
-
-// ─── Build the user message ────────────────────────────────────────────────────
-function buildPrompt(
-  domain: string,
-  scores: AuditScores,
-  scraped: ScrapedData,
-  screenshot: ScreenshotData | null,
-): string {
-  const allFindings = [
-    ...scores.performance.findings.map(f => ({ category: "performance", check: f.title || f.id, detail: f.description || "", severity: f.severity })),
-    ...scores.trust.findings.map(f => ({ category: "trust", check: f.title || f.id, detail: f.description || "", severity: f.severity })),
-    ...scores.clarity.findings.map(f => ({ category: "clarity", check: f.title || f.id, detail: f.description || "", severity: f.severity })),
-    ...scores.conversion.findings.map(f => ({ category: "conversion", check: f.title || f.id, detail: f.description || "", severity: f.severity })),
-  ];
-
-  const industryCtx = INDUSTRY_CONTEXT[scraped.pageType] ?? INDUSTRY_CONTEXT.unknown;
-
-  // Minimal token usage for screenshot context
-  let screenshotCtx = "Screenshot: N/A";
-  if (screenshot?.captureSuccess) {
-    screenshotCtx = `CTA above fold: Desktop=${screenshot.ctaAboveFold}, Mobile=${screenshot.ctaAboveFoldMobile}. CTA Text: "${screenshot.ctaText}". Hero Image: ${screenshot.hasHeroImage}.`;
-  }
-
-  // Compress findings payload to save tokens
-  const findingsPayload = allFindings.map(f => `${f.category}|${f.severity}|${f.check}${f.detail ? `|${f.detail}` : ''}`).join('\\n');
-
-  return `Analyse this website and generate a consultant-style growth report.
-
-WEBSITE: ${domain}
-INDUSTRY: ${scraped.pageType}. ${industryCtx}
-SCORES (0-100): Overall ${scores.overall}, Perf ${scores.performance.score}, Trust ${scores.trust.score}, Clarity ${scores.clarity.score}, Conv ${scores.conversion.score}
-
-FINDINGS (category|severity|check|detail):
-${findingsPayload}
-
-CONTEXT:
-H1: "${scraped.h1s[0] ?? "none"}"
-Meta: "${scraped.metaDescription ?? "none"}"
-Word Count: ${scraped.bodyWordCount} words
-CTAs: ${scraped.ctaTexts.slice(0, 2).join(", ")}
-Nav: ${scraped.navLinks.slice(0, 4).join(", ")}
-Forms/Contact: Phone=${scraped.hasPhone}, Form=${scraped.hasContactForm}(${scraped.formFieldCount} fields)
-Elements: Pricing=${scraped.hasPricing}, Testimonials=${scraped.hasTestimonials}
-${screenshotCtx}
-
-Return JSON matching exactly this skeleton:
-${JSON_SCHEMA_SKELETON}`;
-}
-
-// ─── Main export ──────────────────────────────────────────────────────────────
+// ─── Deterministic report export (zero LLM calls per v3.1 policy) ────────────
 export async function generateAIReport(
   domain:      string,
   scores:      AuditScores,
   scraped:     ScrapedData,
-  pageSpeed:   PageSpeedData,
-  screenshot:  ScreenshotData | null = null,
+  _pageSpeed:  PageSpeedData,
+  _screenshot: ScreenshotData | null = null,
 ): Promise<AIReport> {
-  try {
-    if (!process.env.GEMINI_API_KEY) {
-      console.warn("GEMINI_API_KEY missing, using fallback report.");
-      return fallbackAIReport(domain, scores, scraped.pageType);
-    }
-
-    const prompt = buildPrompt(domain, scores, scraped, screenshot);
-    
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      }
-    });
-
-    const rawText = response.text;
-    if (!rawText) throw new Error("Empty response from Gemini");
-
-    const parsed = JSON.parse(rawText);
-
-    if (!parsed.consultantSummary || !Array.isArray(parsed.quickWins)) {
-      throw new Error("Invalid AI response structure");
-    }
-
-    return {
-      consultantSummary: parsed.consultantSummary,
-      overallNarrative:  parsed.overallNarrative ?? "",
-      quickWins:         parsed.quickWins.slice(0, 3),
-      sectionInsights:   parsed.sectionInsights ?? [],
-      generatedAt:       new Date().toISOString(),
-    };
-  } catch (err) {
-    console.error("AI report generation failed:", err);
-    return fallbackAIReport(domain, scores, scraped.pageType);
-  }
+  return fallbackAIReport(domain, scores, scraped.pageType);
 }
 
 // ─── Industry-aware fallback ──────────────────────────────────────────────────

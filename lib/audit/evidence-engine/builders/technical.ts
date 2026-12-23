@@ -13,12 +13,12 @@ export function buildTechnicalEvidence(facts: StructuralFacts, understanding: We
   const technical = understanding.technical;
 
   evidence.push(createEvidence({
-    id: "viewport.present",
+    id: technical.hasViewport ? "viewport.present" : "viewport.absent",
     category: "Technical",
-    type: "Presence",
-    title: "Viewport meta tag is present",
+    type: technical.hasViewport ? "Presence" : "Absence",
+    title: technical.hasViewport ? "Viewport meta tag is present" : "Viewport meta tag is missing",
     confidence: technical.confidence.score,
-    sources,
+    sources: ["StructuralFacts", "WebsiteUnderstanding"],
     tags: ["technical", "viewport"]
   }));
 

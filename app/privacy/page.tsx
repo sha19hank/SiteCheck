@@ -31,7 +31,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-base font-semibold text-surface-900 mb-2">Third-party services</h2>
-            <p>We use Google PageSpeed Insights API to collect performance data about submitted URLs. We use Anthropic&rsquo;s Claude API to generate plain-English explanations. We use Supabase for database storage. We use Razorpay for payment processing.</p>
+            <p>We use Google PageSpeed Insights API to collect performance data about submitted URLs. Our core audit analysis runs deterministically without sending your site content to third-party AI language models. We use Supabase for database storage and Razorpay for payment processing.</p>
           </section>
 
           <section>

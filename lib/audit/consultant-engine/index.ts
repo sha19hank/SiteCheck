@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import {
   AuditScores,
   CategoryAudit,
@@ -148,7 +147,7 @@ export async function generateConsultantReport(
   // MAP TO BACKWARDS COMPATIBLE FORMAT
   // ==========================================
 
-  const aiAvailable = classification.aiStatus === "AI_AVAILABLE";
+  const aiAvailable = false; // Zero LLM calls per v3.1 policy
   
   let legacyConfidenceLevel: "HIGH" | "MEDIUM" | "LOW" = "LOW";
   if (confidenceV2.overallConfidence >= 0.8) legacyConfidenceLevel = "HIGH";
@@ -298,47 +297,7 @@ export async function generateConsultantReport(
     }
   };
 
-  if (aiAvailable) {
-    try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) throw new Error("No API key");
-      
-      const prompt = `
-      You are a high-end Digital Growth Consultant reviewing an automated audit for a ${classification.websiteType} website.
-      Your job is ONLY to rewrite the specific text fields provided below to make them sound like a professional, highly-paid consultant wrote them.
-      DO NOT change the underlying facts, scores, or lists. ONLY rewrite the prose.
-
-      Context:
-      Website Type: ${classification.websiteType}
-      Primary Issue: ${allInsights[0]?.problem}
-
-      JSON Input:
-      {
-        "executiveSummary": "${baseReport.executiveSummary}",
-        "missingIndustryStandards": ["Standard 1", "Standard 2"],
-        "potentialDisadvantages": ["Disadvantage 1", "Disadvantage 2"]
-      }
-
-      Return ONLY a JSON object with those three keys rewritten. Do NOT use markdown code blocks.
-      `;
-
-      const ai = new GoogleGenAI({ apiKey });
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: { temperature: 0.3, responseMimeType: "application/json" }
-      });
-
-      if (response.text) {
-        const enhanced = JSON.parse(response.text);
-        if (enhanced.executiveSummary) baseReport.executiveSummary = enhanced.executiveSummary;
-        if (enhanced.missingIndustryStandards) baseReport.competitivePositioning.missingIndustryStandards = enhanced.missingIndustryStandards;
-        if (enhanced.potentialDisadvantages) baseReport.competitivePositioning.potentialDisadvantages = enhanced.potentialDisadvantages;
-      }
-    } catch (e) {
-      console.error("Consultant LLM overlay failed, falling back to deterministic:", e);
-    }
-  }
+  // LLM overlay intentionally disabled per v3.1 zero-budget, deterministic-core policy.
 
   // Generate V2 Dynamic Report Sections
   const compositionContext: CompositionContext = {
