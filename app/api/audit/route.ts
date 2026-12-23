@@ -54,16 +54,16 @@ export async function POST(req: NextRequest) {
         supabase = await createServiceClient();
       }
       
-      // Fetch authenticated user context for linking the audit
+      // Fetch authenticated user context (getUser verifies JWT server-side)
       const { createClient } = await import("@/lib/supabase/server");
       const userClient = await createClient();
-      const { data: { session } } = await userClient.auth.getSession();
-      userId = session?.user?.id || null;
+      const { data: { user } } = await userClient.auth.getUser();
+      userId = user?.id || null;
     } catch (e) {
       console.warn("Supabase client init failed, running in memory-only mode");
     }
 
-    // Cache check
+    // Cache check (completed audits only — never return queued/failed placeholders)
     if (supabase) {
       try {
         const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -71,17 +71,21 @@ export async function POST(req: NextRequest) {
           .from("audits")
           .select("*")
           .eq("domain", domain)
+          .eq("status", "completed")
           .gte("created_at", oneDayAgo)
           .order("created_at", { ascending: false })
           .limit(1)
           .single();
 
         if (cached) {
+          const isPaid = Boolean(cached.is_paid);
           const report = buildPartialReportFromRow(cached);
           return NextResponse.json({
             auditId: cached.id,
             shareToken: cached.share_token,
             partialReport: report,
+            technicalHealth: filterTechnicalHealth(cached.technical_health, isPaid),
+            psiRich: filterPsiRich(cached.psi_rich, isPaid),
             cached: true,
           });
         }

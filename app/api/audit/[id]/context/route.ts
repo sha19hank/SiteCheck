@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 const ALLOWED_TYPES = new Set([
   "saas",
@@ -20,6 +21,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+
+  // Rate limit context corrections per IP
+  const ip = extractClientIp(req.headers);
+  const rate = checkRateLimit(`ctx:${ip}`, 15, 10 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json() as { websiteType?: string; primaryGoal?: string };
     const nextType = body.websiteType?.trim().toLowerCase();
@@ -33,12 +42,21 @@ export async function POST(
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     const { data: row, error: fetchErr } = await supabase
       .from("audits")
-      .select("id, website_understanding")
+      .select("id, user_id, website_understanding")
       .eq(isUuid ? "id" : "share_token", id)
       .single();
 
     if (fetchErr || !row) {
       return NextResponse.json({ error: "Audit not found" }, { status: 404 });
+    }
+
+    // If the audit is owned by a user account, only that owner may edit it.
+    if (row.user_id) {
+      const userClient = await createClient();
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user || user.id !== row.user_id) {
+        return NextResponse.json({ error: "Only the report owner can update context" }, { status: 403 });
+      }
     }
 
     const updatedUnderstanding = {

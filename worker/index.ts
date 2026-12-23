@@ -14,6 +14,8 @@ import { createClient } from "@supabase/supabase-js";
 import { runAudit } from "../lib/audit";
 import { crawlWebsite } from "../lib/audit/crawler";
 import { evaluateSiteWideChecks, mergeSiteWideFindings } from "../lib/audit/technical-health";
+import { diffTechnicalHealth, filterDueSites, shouldSendAlertEmail } from "../lib/audit/monitoring";
+import type { TrackedSite } from "../lib/audit/monitoring";
 import { SupabaseJobRepository, WorkerLoop } from "../lib/jobs";
 import { assertSafeUrl } from "../lib/security/url-guard";
 
@@ -265,6 +267,45 @@ const loop = new WorkerLoop(
           }))
         );
       }
+
+      // Send regression alert email for scheduled re-crawls when new errors/regressions appear
+      if (job.kind === "recrawl" && record.technicalHealth) {
+        try {
+          const { data: prevAudit } = await supabase
+            .from("audits")
+            .select("technical_health, share_token, user_id")
+            .eq("domain", record.domain)
+            .eq("status", "completed")
+            .neq("id", job.auditId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .single();
+
+          if (prevAudit?.technical_health && prevAudit.user_id) {
+            const diff = diffTechnicalHealth(prevAudit.technical_health, record.technicalHealth);
+            if (shouldSendAlertEmail(diff)) {
+              const { data: profile } = await supabase
+                .from("user_profiles")
+                .select("email")
+                .eq("id", prevAudit.user_id)
+                .single();
+              if (profile?.email) {
+                const { sendCrawlAlertEmail, sendEmailSafe } = await import("../lib/email/sender");
+                await sendEmailSafe(() =>
+                  sendCrawlAlertEmail(profile.email, record.domain, prevAudit.share_token, {
+                    scoreDelta: diff.scoreDelta,
+                    newErrors: diff.newIssues.filter(i => i.level === "error").map(i => i.title),
+                    regressed: diff.regressed.map(i => i.title),
+                    resolvedCount: diff.summary.resolvedCount,
+                  })
+                );
+              }
+            }
+          }
+        } catch {
+          // Alert emails are non-fatal
+        }
+      }
     }
   },
   {
@@ -290,8 +331,50 @@ const loop = new WorkerLoop(
 
 function handleShutdown(signal: string): void {
   console.log(`[worker:${workerId}] Received ${signal}, finishing current job and stopping...`);
+  clearInterval(schedulerTimer);
   loop.stop();
 }
+
+// Periodic scheduled re-crawl enqueue (every 15 minutes, non-fatal if table not migrated yet)
+async function enqueueDueScheduledRecrawls(): Promise<void> {
+  try {
+    const { data: rows } = await supabase
+      .from("sites")
+      .select("id, user_id, domain, seed_url, schedule, last_audited_at")
+      .neq("schedule", "none")
+      .limit(100);
+
+    if (!rows || rows.length === 0) return;
+    const tracked: TrackedSite[] = rows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      domain: r.domain,
+      seedUrl: r.seed_url,
+      schedule: r.schedule,
+      lastAuditedAt: r.last_audited_at,
+    }));
+
+    const due = filterDueSites(tracked);
+    for (const site of due) {
+      await repo.enqueue({
+        auditId: null,
+        kind: "recrawl",
+        payload: { url: site.seedUrl, domain: site.domain, pageLimit: 25 },
+      });
+      await supabase
+        .from("sites")
+        .update({ last_audited_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", site.id);
+    }
+  } catch {
+    // Non-fatal while schema migrations are pending
+  }
+}
+
+const schedulerTimer = setInterval(() => {
+  enqueueDueScheduledRecrawls().catch(() => undefined);
+}, 15 * 60 * 1000);
+if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
 
 process.on("SIGINT", () => handleShutdown("SIGINT"));
 process.on("SIGTERM", () => handleShutdown("SIGTERM"));
