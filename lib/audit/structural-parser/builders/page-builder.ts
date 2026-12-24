@@ -34,11 +34,22 @@ export function buildPageFact(url: string, scrapedData: ScrapedData, diagnostics
     contentMetrics: {
       wordCount: createFact(scrapedData.bodyWordCount, "rendered_dom", normUrl, "raw"),
       imageCount: createFact(scrapedData.imageCount, "rendered_dom", normUrl, "raw"),
-      headingCount: createFact(scrapedData.h1s.length + scrapedData.h2s.length + scrapedData.h3s.length, "rendered_dom", normUrl, "derived")
+      headingCount: createFact(scrapedData.h1s.length + scrapedData.h2s.length + scrapedData.h3s.length, "rendered_dom", normUrl, "derived"),
+      h2Count: createFact(scrapedData.h2s.length, "rendered_dom", normUrl, "raw"),
+      h3Count: createFact(scrapedData.h3s.length, "rendered_dom", normUrl, "raw"),
+      internalLinkCount: createFact(scrapedData.internalLinks, "rendered_dom", normUrl, "raw"),
     },
     technicalMetrics: {
       hasViewport: createFact(scrapedData.hasViewport, "rendered_dom", normUrl, "raw", { selector: "meta[name='viewport']" }),
       structuredData: createFact(scrapedData.structuredDataTypes, "json_ld", normUrl, "raw")
-    }
+    },
+    signals: {
+      hasPrivacyPolicy: createFact(Boolean(scrapedData.hasPrivacyPolicy), "rendered_dom", normUrl, "derived"),
+      hasTrustBadges: createFact(Boolean(scrapedData.hasTrustBadges), "rendered_dom", normUrl, "derived"),
+      hasAboutPage: createFact(Boolean(scrapedData.hasAboutPage), "rendered_dom", normUrl, "derived"),
+      hasPhone: createFact(Boolean(scrapedData.hasPhone), "rendered_dom", normUrl, "derived"),
+      hasAddress: createFact(Boolean(scrapedData.hasAddress), "rendered_dom", normUrl, "derived"),
+      hasEmail: createFact(Boolean(scrapedData.hasEmail), "rendered_dom", normUrl, "derived"),
+    },
   };
 }

@@ -12,9 +12,9 @@ describe("P3.3 accuracy benchmark (offline labelled fixtures, zero Supabase)", (
     const output = execFileSync(process.execPath, [scriptPath, "--assert"], {
       encoding: "utf8",
     });
-    assert.match(output, /type=100% \(10\/10\)/);
-    assert.match(output, /purpose=100% \(10\/10\)/);
-    assert.match(output, /jsShell=100% \(10\/10\)/);
-    assert.match(output, /exposure=100% \(10\/10\)/);
+    assert.match(output, /type=100% \(11\/11\)/);
+    assert.match(output, /purpose=100% \(11\/11\)/);
+    assert.match(output, /jsShell=100% \(11\/11\)/);
+    assert.match(output, /exposure=100% \(11\/11\)/);
   });
 });

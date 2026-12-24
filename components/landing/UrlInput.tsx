@@ -13,6 +13,7 @@ export default function UrlInput({
   placeholder = "yourwebsite.com",
 }: UrlInputProps) {
   const [url, setUrl]       = useState("");
+  const [pageLimit, setPageLimit] = useState(1);
   const [error, setError]   = useState("");
   const [loading, setLoading] = useState(false);
   const router  = useRouter();
@@ -37,7 +38,7 @@ export default function UrlInput({
     setError("");
     setLoading(true);
     const encoded = encodeURIComponent(normalizeUrl(url.trim()));
-    router.push(`/scan?url=${encoded}`);
+    router.push(`/scan?url=${encoded}&pages=${pageLimit}`);
   }
 
   const isHero = size === "hero";
@@ -73,6 +74,22 @@ export default function UrlInput({
             disabled={loading}
           />
         </div>
+
+        <select
+          value={pageLimit}
+          onChange={e => setPageLimit(Number(e.target.value))}
+          disabled={loading}
+          aria-label="Pages to crawl"
+          className={cn(
+            "input shrink-0 bg-white text-slate-700 font-medium",
+            isHero ? "sm:w-36 py-3.5 text-sm" : "w-28 text-xs"
+          )}
+        >
+          <option value={1}>1 page</option>
+          <option value={5}>Up to 5 pages</option>
+          <option value={10}>Up to 10 pages</option>
+          <option value={25}>Up to 25 pages</option>
+        </select>
 
         <button
           type="submit"

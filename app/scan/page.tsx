@@ -5,17 +5,18 @@ import { extractDomain } from "@/lib/utils";
 import type { AuditResponse } from "@/types";
 
 const STEPS = [
-  { key: "validating",          label: "Validating your URL",                    icon: "🔗", duration: 800  },
-  { key: "fetching_speed",      label: "Checking page speed on mobile",           icon: "⚡", duration: 4000 },
-  { key: "scraping",            label: "Reading your page structure",             icon: "🔍", duration: 2000 },
-  { key: "scoring",             label: "Calculating trust & conversion scores",   icon: "📊", duration: 1500 },
-  { key: "generating_insights", label: "Writing your consultant report",          icon: "✨", duration: 6000 },
+  { key: "validating",          label: "Validating URL & security guard",        icon: "🔗", duration: 800  },
+  { key: "fetching_speed",      label: "Crawling pages & checking speed (CWV)",  icon: "⚡", duration: 4000 },
+  { key: "scraping",            label: "Parsing DOM, headers & exposure checks", icon: "🔍", duration: 2000 },
+  { key: "scoring",             label: "Building understanding & evidence graph",icon: "📊", duration: 1500 },
+  { key: "generating_insights", label: "Scoring checks & copy-paste fix prompts",icon: "✨", duration: 6000 },
 ];
 
 function ScanContent() {
   const searchParams = useSearchParams();
   const router       = useRouter();
   const url          = searchParams.get("url") ?? "";
+  const pagesParam   = Math.max(1, Math.min(25, Number(searchParams.get("pages")) || 1));
   const domain       = extractDomain(url);
 
   const [currentStep, setCurrentStep]   = useState(0);
@@ -111,10 +112,10 @@ function ScanContent() {
         });
     };
 
-    fetch("/api/audit", {
+    fetch("/api/audit?async=true", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ url }),
+      body:    JSON.stringify({ url, async: true, pageLimit: pagesParam }),
     })
       .then(async res => {
         const data = await res.json() as AuditResponse & {
@@ -144,7 +145,7 @@ function ScanContent() {
       cancelled = true;
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [url, router]);
+  }, [url, pagesParam, router]);
 
   if (error) {
     return (

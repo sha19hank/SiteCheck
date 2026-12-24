@@ -52,26 +52,26 @@ export function extractFeatures(facts: StructuralFacts): ExtractedFeatures {
     hasFooter: components.footers.value.count > 0,
     hasNavigation: components.navigation.value.count > 0,
     hasSocialLinks: components.socialLinks.value.count > 0,
-    hasTrustBadges: false, // Not currently in StructuralFacts components
-    hasAboutPage: navContains(navLinks, "about"),
-    hasPrivacyPolicy: false, // Would require page inventory expansion
-    hasAddress: false, // Not in structural parser component inventory
-    hasPhone: false, // Not in structural parser component inventory
-    hasEmail: false, // Not in structural parser component inventory
+    hasTrustBadges: firstPage?.signals?.hasTrustBadges.value ?? false,
+    hasAboutPage: (firstPage?.signals?.hasAboutPage.value ?? false) || navContains(navLinks, "about"),
+    hasPrivacyPolicy: firstPage?.signals?.hasPrivacyPolicy.value ?? false,
+    hasAddress: firstPage?.signals?.hasAddress.value ?? false,
+    hasPhone: firstPage?.signals?.hasPhone.value ?? false,
+    hasEmail: firstPage?.signals?.hasEmail.value ?? false,
 
     // Component counts
     ctaCount,
     formCount: components.forms.value.count,
     imageCount,
     navLinkCount: navLinks.length,
-    internalLinkCount: 0, // Not in structural parser
+    internalLinkCount: firstPage?.contentMetrics.internalLinkCount?.value ?? 0,
 
     // Content signals
     wordCount,
     headingCount,
     h1Count,
-    h2Count: 0, // Not separately tracked in structural parser
-    h3Count: 0, // Not separately tracked in structural parser
+    h2Count: firstPage?.contentMetrics.h2Count?.value ?? 0,
+    h3Count: firstPage?.contentMetrics.h3Count?.value ?? 0,
 
     // Densities
     contentDensity: classifyDensity(wordCount, 200, 1000),

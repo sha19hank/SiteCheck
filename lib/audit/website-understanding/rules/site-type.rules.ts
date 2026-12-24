@@ -225,7 +225,24 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (f.cartDetected) matched.push("cart_detected");
         if (f.loginDetected) matched.push("login_detected");
         if (matched.length < 3) missing.push("marketplace_pattern");
-        return { matches: matched.length >= 3, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.12 };
+        const matches = matched.length >= 3;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.12 : 0 };
+      }
+    },
+    {
+      id: "event_ticketing_platform",
+      name: "Event / Ticket Booking Platform",
+      description: "Platforms focused on event hosting, ticket booking, venues, or member registrations.",
+      evaluate: (f) => {
+        const matched: string[] = [];
+        const missing: string[] = [];
+        const text = `${f.title ?? ""} ${f.metaDescription ?? ""} ${f.navLinks.join(" ")} ${f.ctaTexts.join(" ")}`.toLowerCase();
+        const hasEventCue = /\b(events?|ticketing|tickets?|rsvp|venues?|concerts?|workshops?|host\s+events?)\b/.test(text);
+        const hasBookingCue = /\b(booking|book\s+now|ticket\s+booking|reserve|passes?|seat|register)\b/.test(text);
+        if (hasEventCue) matched.push("event_keywords"); else missing.push("event_keywords");
+        if (hasBookingCue) matched.push("booking_keywords"); else missing.push("booking_keywords");
+        const matches = hasEventCue && hasBookingCue;
+        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? 0.8 : 0 };
       }
     }
   ],

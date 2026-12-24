@@ -79,6 +79,24 @@ export const journeyPatterns: JourneyPattern[] = [
     }
   },
   {
+    id: "event_ticket_booking_flow",
+    name: "Event Ticket Booking Flow",
+    description: "Landing -> Events -> Booking / Registration",
+    evaluate: (f) => {
+      const text = `${f.title ?? ""} ${f.metaDescription ?? ""} ${f.navLinks.join(" ")}`.toLowerCase();
+      const matches = /\b(event|events|ticket|tickets|ticketing)\b/.test(text) && /\b(book|booking|reserve|register|pass)\b/.test(text);
+      const steps: JourneyStep[] = [
+        { id: "landing", type: "page", label: "Landing Page", order: 0 },
+        { id: "events", type: "page", label: "Browse Events", order: 1 },
+        { id: "ticket", type: "conversion", label: "Book / Register Ticket", order: 2 },
+      ];
+      if (f.loginDetected || f.signupDetected) {
+        steps.push({ id: "account", type: "form", label: "Account / Check-in", order: 3 });
+      }
+      return { matches, steps, journeyType: "Event Ticket Booking", confidence: matches ? 0.9 : 0 };
+    }
+  },
+  {
     id: "booking_flow",
     name: "Booking Flow",
     description: "Landing → Services → Booking → Confirmation",

@@ -127,6 +127,12 @@ export function HealthSnapshotSection({
           );
         })}
       </div>
+
+      {report.scrapeDiagnostics?.isJsShell && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+          <strong>Client-rendered SPA detected:</strong> Initial raw HTML contained very little readable copy. Scores and speed reflect the lightweight shell; SSR/SSG is recommended for SEO and first-load reliability.
+        </div>
+      )}
     </section>
   );
 }
@@ -183,6 +189,12 @@ export function Website60sSection({
           {editing ? "Cancel" : "Correct this guess"}
         </button>
       </div>
+
+      {understanding && understanding.businessModel && (
+        <p className="text-xs text-slate-500 -mt-2">
+          Model: <strong className="text-slate-700">{understanding.businessModel}</strong>
+        </p>
+      )}
 
       {editing && (
         <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">

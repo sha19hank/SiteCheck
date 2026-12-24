@@ -10,13 +10,13 @@ export function buildIdentity(facts: StructuralFacts, features: ExtractedFeature
   const evidence: Evidence[] = [];
   const domain = facts.site.domain.value;
 
-  // Brand name: derive from title or domain
+  // Brand name: derive from title (supports |, -, –, —, ·, ~, :) or domain
   let brandName = domain;
   if (features.title) {
-    // Common pattern: "Brand - Tagline" or "Brand | Tagline"
-    const titleParts = features.title.split(/\s*[-|–—]\s*/);
-    if (titleParts[0] && titleParts[0].length < 30) {
-      brandName = titleParts[0].trim();
+    const titleParts = features.title.split(/\s*[-|–—·~:]\s*/);
+    const first = titleParts[0]?.trim();
+    if (first && first.length >= 2 && first.length < 32) {
+      brandName = first;
       evidence.push(createEvidence(`brand_from_title: ${brandName}`, "title", 1));
     }
   }

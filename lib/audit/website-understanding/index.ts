@@ -74,34 +74,46 @@ export function buildWebsiteUnderstanding(facts: StructuralFacts): WebsiteUnders
   let monetizationModel = "Unknown";
   let targetAudience = "General Audience";
 
-  if (websiteType === "saas") {
-    businessModel = "Software as a Service (B2B/B2C)";
-    monetizationModel = features.hasPricing ? "Subscription Tiered" : "Enterprise / Custom Pricing";
-    targetAudience = "Businesses and Professionals";
+  const contextText = `${features.title ?? ""} ${features.metaDescription ?? ""} ${features.navLinks.join(" ")}`.toLowerCase();
+  const isEventTicketing = /\b(event|ticket|ticketing|rsvp|venue)\b/.test(contextText) && /\b(book|booking|host|register|pass)\b/.test(contextText);
+
+  if (isEventTicketing) {
+    businessModel = "Event & Ticket Booking Platform";
+    monetizationModel = "Ticket Sales / Event Commissions";
+    targetAudience = "Event organizers, members, and ticket buyers";
+  } else if (websiteType === "saas") {
+    const isDevPlatform = /\b(developer|github|api|sdk|code|repository|ci\/cd|infrastructure)\b/.test(contextText);
+    businessModel = isDevPlatform ? "Developer SaaS / API Platform" : "Software as a Service (B2B/B2C)";
+    monetizationModel = features.hasPricing ? "Subscription / Usage-based" : "Enterprise / Custom Pricing";
+    targetAudience = isDevPlatform ? "Developers, engineering teams, and businesses" : "Teams, founders, and businesses";
+  } else if (websiteType === "marketplace") {
+    businessModel = "Two-sided Marketplace / Platform";
+    monetizationModel = "Commissions / Transaction Fees";
+    targetAudience = "Buyers and sellers / organizers";
   } else if (websiteType === "ecommerce") {
     businessModel = "Direct to Consumer (D2C)";
     monetizationModel = "One-time Purchase";
     targetAudience = "Consumers";
   } else if (websiteType === "creator") {
-    businessModel = "Creator / Influencer";
-    monetizationModel = "Sponsorships, Infoproducts, or Community";
-    targetAudience = "Fans and Followers";
+    businessModel = "Creator / Media Brand";
+    monetizationModel = "Sponsorships, Courses, or Community";
+    targetAudience = "Readers, viewers, and subscribers";
   } else if (websiteType === "agency") {
     businessModel = "Service Provider / Agency";
     monetizationModel = "Services (Retainer or Project)";
-    targetAudience = "Businesses needing services";
+    targetAudience = "Companies hiring specialists";
   } else if (websiteType === "local_business") {
     businessModel = "Local Service Business";
     monetizationModel = "Services (In-person)";
-    targetAudience = "Local Residents/Businesses";
+    targetAudience = "Local visitors and customers";
   } else if (websiteType === "blog") {
-    businessModel = "Content / Media";
+    businessModel = "Content / Editorial";
     monetizationModel = "Advertising or Sponsorships";
-    targetAudience = "Readers and Subscribers";
+    targetAudience = "Readers and subscribers";
   } else if (websiteType === "portfolio") {
     businessModel = "Freelance / Independent";
     monetizationModel = "Services (Project-based)";
-    targetAudience = "Potential Clients";
+    targetAudience = "Potential clients and recruiters";
   }
 
   // Value proposition

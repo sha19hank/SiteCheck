@@ -169,5 +169,21 @@
     "headers": {},
     "sourceMaps": ["https://vibecoded-demo.example/assets/index.js.map"],
     "html": "<!doctype html><html lang='en'><head><title>App</title><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><div id='root'></div><script type='module' src='/assets/index.js'></script></body></html>"
+  },
+  {
+    "id": "karyakram_events",
+    "name": "Karyakram (Event Ticket Booking Platform)",
+    "url": "https://karyakram-web.onrender.com/",
+    "expected": {
+      "siteType": "marketplace",
+      "acceptedPurposes": ["Lead Generation", "Direct Sales", "User Acquisition", "Brand Awareness"],
+      "isJsShell": false,
+      "hasExposureAlert": false
+    },
+    "headers": {
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "x-content-type-options": "nosniff"
+    },
+    "html": "<!doctype html><html lang='en'><head><title>Karyakram ~ Event Ticket Booking System</title><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content='Host college and organization events, sell tickets, and invite members with instant QR check-in.'></head><body><header><nav><a href='/events'>Events</a><a href='/host'>Host Event</a><a href='/login'>Sign in</a></nav></header><main><h1>Host Events and Book Tickets Effortlessly</h1><p>Organisations create campus events, invite students and members, manage ticket pricing, and track registrations.</p><a href='/events' class='btn-primary'>Browse Events</a><a href='/contact' class='btn'>Send Message</a><form action='/contact'><input type='email' name='email'><button type='submit'>Send Message</button></form></main><footer><a href='/privacy'>Privacy Policy</a></footer></body></html>"
   }
 ]

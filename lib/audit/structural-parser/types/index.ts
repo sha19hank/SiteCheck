@@ -30,6 +30,18 @@ export interface ContentMetrics {
   wordCount: Fact<number>;
   imageCount: Fact<number>;
   headingCount: Fact<number>;
+  h2Count?: Fact<number>;
+  h3Count?: Fact<number>;
+  internalLinkCount?: Fact<number>;
+}
+
+export interface PageSignals {
+  hasPrivacyPolicy: Fact<boolean>;
+  hasTrustBadges: Fact<boolean>;
+  hasAboutPage: Fact<boolean>;
+  hasPhone: Fact<boolean>;
+  hasAddress: Fact<boolean>;
+  hasEmail: Fact<boolean>;
 }
 
 export interface TechnicalMetrics {
@@ -53,6 +65,7 @@ export interface PageFact {
   componentsPresent: Fact<string[]>;
   contentMetrics: ContentMetrics;
   technicalMetrics: TechnicalMetrics;
+  signals?: PageSignals;
 }
 
 export interface CoverageFacts {
