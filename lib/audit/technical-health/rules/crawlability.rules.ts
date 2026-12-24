@@ -104,10 +104,14 @@ export const CRAWLABILITY_RULES: CheckDefinition[] = [
     evaluate: ({ collectors }) => {
       if (!collectors.robotsSitemap.available) return { status: "unknown", observation: "Sitemap check unavailable.", measuredValue: null };
       if (collectors.robotsSitemap.hasSitemapXml) {
+        const count = collectors.robotsSitemap.sitemapUrlCount ?? 0;
+        const obs = collectors.robotsSitemap.isSitemapIndex
+          ? `XML sitemap index found referencing ${count} child sitemap file(s).`
+          : `XML sitemap found with ~${count} URL(s).`;
         return {
           status: "pass",
-          observation: `XML sitemap found with ~${collectors.robotsSitemap.sitemapUrlCount ?? 0} URL(s).`,
-          measuredValue: collectors.robotsSitemap.sitemapUrlCount ?? 0,
+          observation: obs,
+          measuredValue: count,
         };
       }
       return { status: "warn", observation: "No valid XML sitemap found.", measuredValue: 0 };

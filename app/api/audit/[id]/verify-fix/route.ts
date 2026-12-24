@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SupabaseJobRepository } from "@/lib/jobs";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/security/url-guard";
+import { canAccessAudit, isDevUnlockEnabled } from "@/lib/security/entitlements";
+import { ANON_COOKIE_NAME, verifySignedAnonCookie, getAnonCookieSecret } from "@/lib/auth/anon-cookie";
 
 export async function POST(
   req: NextRequest,
@@ -19,7 +21,7 @@ export async function POST(
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     const { data: audit, error } = await supabase
       .from("audits")
-      .select("id, url, domain, is_paid, share_token")
+      .select("id, user_id, anon_token_hash, is_public, url, domain, is_paid, share_token")
       .eq(isUuid ? "id" : "share_token", id)
       .single();
 
@@ -27,7 +29,27 @@ export async function POST(
       return NextResponse.json({ error: "Audit not found" }, { status: 404 });
     }
 
-    if (!audit.is_paid) {
+    const userClient = await createClient();
+    const { data: { user } } = await userClient.auth.getUser();
+    const anonCheck = verifySignedAnonCookie(
+      req.cookies.get(ANON_COOKIE_NAME)?.value,
+      getAnonCookieSecret()
+    );
+    if (
+      !canAccessAudit({
+        auditUserId: audit.user_id ?? null,
+        auditAnonTokenHash: audit.anon_token_hash ?? null,
+        isPublic: Boolean(audit.is_public),
+        requestedByUuid: isUuid,
+        callerUserId: user?.id ?? null,
+        callerAnonTokenHash: anonCheck.valid ? anonCheck.tokenHash : null,
+        hasMatchingShareToken: !isUuid && audit.share_token === id,
+      })
+    ) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    if (!audit.is_paid && !isDevUnlockEnabled()) {
       return NextResponse.json(
         { error: "Verify Fix requires an unlocked report or active subscription." },
         { status: 403 }

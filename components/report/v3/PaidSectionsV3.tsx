@@ -529,12 +529,12 @@ export function PaidSectionsV3({
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
             <p className="text-slate-400 uppercase text-[10px]">Weighted Coverage</p>
             <p className="font-bold text-slate-900 mt-0.5">
-              {technicalHealth.siteHealthScore.evaluatedWeight} / {technicalHealth.siteHealthScore.totalWeight} ({Math.round(technicalHealth.siteHealthScore.coverageRatio * 100)}%)
+              {technicalHealth.siteHealthScore.evaluatedWeight} / {technicalHealth.siteHealthScore.totalWeight} pts ({Math.round(technicalHealth.siteHealthScore.coverageRatio * 100)}%)
             </p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <p className="text-slate-400 uppercase text-[10px]">Formula Weights</p>
-            <p className="font-bold text-slate-900 mt-0.5">Error 5 · Warning 2 · Notice 0</p>
+            <p className="text-slate-400 uppercase text-[10px]">Formula Weights (per check)</p>
+            <p className="font-bold text-slate-900 mt-0.5">Error = 5 pts · Warning = 2 pts · Notice = 0 pts</p>
           </div>
         </div>
 

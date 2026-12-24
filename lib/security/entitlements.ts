@@ -28,6 +28,50 @@ export function isDevUnlockEnabled(): boolean {
   );
 }
 
+/** Short anti-double-click cooldown for identical actor + URL (never cross-user). */
+export const FRESH_AUDIT_COOLDOWN_MS = 2 * 60 * 1000;
+
+export interface AuditAccessInput {
+  auditUserId: string | null;
+  auditAnonTokenHash?: string | null;
+  isPublic: boolean;
+  requestedByUuid: boolean;
+  callerUserId: string | null;
+  callerAnonTokenHash?: string | null;
+  hasMatchingShareToken: boolean;
+}
+
+/**
+ * Strict audit read/export access policy:
+ *  - Owner (`user_id === callerUserId`) can always access their own audit.
+ *  - Unowned guest audit requires the exact matching signed `sc_anon` browser cookie
+ *    (never readable from another browser even if someone obtains the URL).
+ *  - Public share link (`is_public === true`) works ONLY when an owner explicitly
+ *    opted into sharing AND caller uses the exact secret `share_token`.
+ *  - Guessing another user's raw UUID never grants access.
+ *  - In local development with `isDevUnlockEnabled()`, allow dev inspection.
+ */
+export function canAccessAudit(input: AuditAccessInput): boolean {
+  if (input.auditUserId && input.callerUserId && input.auditUserId === input.callerUserId) {
+    return true;
+  }
+  if (
+    !input.auditUserId &&
+    input.auditAnonTokenHash &&
+    input.callerAnonTokenHash &&
+    input.auditAnonTokenHash === input.callerAnonTokenHash
+  ) {
+    return true;
+  }
+  if (input.auditUserId && input.isPublic && !input.requestedByUuid && input.hasMatchingShareToken) {
+    return true;
+  }
+  if (isDevUnlockEnabled()) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Constant-time string comparison for HMAC signatures.
  */

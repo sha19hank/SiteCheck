@@ -9,7 +9,15 @@ import {
   filterSectionInsights,
   filterTechnicalHealth,
   filterPsiRich,
+  FRESH_AUDIT_COOLDOWN_MS,
+  isDevUnlockEnabled,
 } from "@/lib/security/entitlements";
+import {
+  ANON_COOKIE_NAME,
+  createSignedAnonCookie,
+  verifySignedAnonCookie,
+  getAnonCookieSecret,
+} from "@/lib/auth/anon-cookie";
 import { SupabaseJobRepository } from "@/lib/jobs";
 import type { AuditResponse, PartialReport, AuditRecord } from "@/types";
 
@@ -27,8 +35,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json() as { url?: string; email?: string; async?: boolean; pageLimit?: number };
-    const { url: rawUrl, email, async: asyncFlag, pageLimit } = body;
+    const body = await req.json() as {
+      url?: string;
+      email?: string;
+      async?: boolean;
+      pageLimit?: number;
+      forceRefresh?: boolean;
+    };
+    const { url: rawUrl, email, async: asyncFlag, pageLimit, forceRefresh } = body;
     const isAsync = asyncFlag === true || req.nextUrl.searchParams.get("async") === "true";
 
     if (!rawUrl || typeof rawUrl !== "string") {
@@ -63,34 +77,66 @@ export async function POST(req: NextRequest) {
       console.warn("Supabase client init failed, running in memory-only mode");
     }
 
-    // Cache check (completed audits only — never return queued/failed placeholders)
-    if (supabase) {
+    // Identify anonymous visitor via signed HTTP-only cookie (strictly per-actor isolation)
+    const anonSecret = getAnonCookieSecret();
+    const existingAnon = verifySignedAnonCookie(req.cookies.get(ANON_COOKIE_NAME)?.value, anonSecret);
+    let anonTokenHash = existingAnon.valid ? existingAnon.tokenHash : null;
+    let newAnonCookieValue: string | null = null;
+    if (!userId && !anonTokenHash) {
+      const created = createSignedAnonCookie(anonSecret);
+      anonTokenHash = created.tokenHash;
+      newAnonCookieValue = created.cookieValue;
+    }
+
+    const attachAnonCookie = (res: NextResponse): NextResponse => {
+      if (newAnonCookieValue) {
+        res.cookies.set(ANON_COOKIE_NAME, newAnonCookieValue, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 365,
+        });
+      }
+      return res;
+    };
+
+    // Short per-actor anti-double-click cooldown ONLY (2 min, same user/guest, same URL).
+    // NEVER returns another user's audit, and bypassed by explicit `forceRefresh: true`.
+    if (supabase && !forceRefresh && (userId || anonTokenHash)) {
       try {
-        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-        const { data: cached } = await supabase
+        const cooldownSince = new Date(Date.now() - FRESH_AUDIT_COOLDOWN_MS).toISOString();
+        let cooldownQuery = supabase
           .from("audits")
           .select("*")
-          .eq("domain", domain)
+          .eq("url", url)
           .eq("status", "completed")
-          .gte("created_at", oneDayAgo)
+          .gte("created_at", cooldownSince)
           .order("created_at", { ascending: false })
-          .limit(1)
-          .single();
+          .limit(1);
 
-        if (cached) {
-          const isPaid = Boolean(cached.is_paid);
-          const report = buildPartialReportFromRow(cached);
-          return NextResponse.json({
-            auditId: cached.id,
-            shareToken: cached.share_token,
-            partialReport: report,
-            technicalHealth: filterTechnicalHealth(cached.technical_health, isPaid),
-            psiRich: filterPsiRich(cached.psi_rich, isPaid),
-            cached: true,
-          });
+        cooldownQuery = userId
+          ? cooldownQuery.eq("user_id", userId)
+          : cooldownQuery.is("user_id", null).eq("anon_token_hash", anonTokenHash!);
+
+        const { data: recentOwn } = await cooldownQuery.maybeSingle();
+        if (recentOwn) {
+          const isPaid = Boolean(recentOwn.is_paid) || isDevUnlockEnabled();
+          const report = buildPartialReportFromRow(recentOwn);
+          return attachAnonCookie(
+            NextResponse.json({
+              auditId: recentOwn.id,
+              shareToken: recentOwn.share_token,
+              partialReport: { ...report, isPaid },
+              technicalHealth: filterTechnicalHealth(recentOwn.technical_health, isPaid),
+              psiRich: filterPsiRich(recentOwn.psi_rich, isPaid),
+              cached: true,
+              cooldown: true,
+            })
+          );
         }
       } catch (cacheErr) {
-        console.warn("Cache check failed, proceeding with fresh audit");
+        console.warn("Cooldown check failed, proceeding with fresh audit");
       }
     }
 
@@ -103,10 +149,11 @@ export async function POST(req: NextRequest) {
       const { error: auditInsertErr } = await supabase.from("audits").insert({
         id: auditId,
         user_id: userId,
+        anon_token_hash: userId ? null : anonTokenHash,
         url,
         domain,
         share_token: shareToken,
-        is_public: true,
+        is_public: false,
         is_paid: false,
         status: "queued",
         page_limit: safePageLimit,
@@ -134,14 +181,16 @@ export async function POST(req: NextRequest) {
         payload: { url, domain, pageLimit: safePageLimit, email },
       });
 
-      return NextResponse.json(
-        {
-          jobId: job.id,
-          auditId,
-          shareToken,
-          status: "queued",
-        },
-        { status: 202 }
+      return attachAnonCookie(
+        NextResponse.json(
+          {
+            jobId: job.id,
+            auditId,
+            shareToken,
+            status: "queued",
+          },
+          { status: 202 }
+        )
       );
     }
 
@@ -193,10 +242,11 @@ export async function POST(req: NextRequest) {
       const insertPayload = {
         id:                        record.id,
         user_id:                   userId,
+        anon_token_hash:           userId ? null : anonTokenHash,
         url:                       record.url,
         domain:                    record.domain,
         share_token:               record.shareToken,
-        is_public:                 true,
+        is_public:                 false,
         score_overall:             record.scores.overall,
         score_performance:         record.scores.performance.score,
         score_trust:               record.scores.trust.score,

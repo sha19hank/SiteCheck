@@ -30,9 +30,13 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
       }
       const hits = collectors.exposure.secretHits;
       if (hits.length === 0) {
+        const scanned = collectors.exposure.scriptsScanned;
+        const note = scanned === 0
+          ? "Scanned HTML and 0 same-origin JS bundle(s) (external CDN scripts not inspected); no known secret patterns detected."
+          : `Scanned HTML and ${scanned} same-origin JS bundle(s); no known secret patterns detected.`;
         return {
           status: "pass",
-          observation: `Scanned HTML and ${collectors.exposure.scriptsScanned} same-origin JS bundle(s); no known secret patterns detected.`,
+          observation: note,
           measuredValue: 0,
         };
       }

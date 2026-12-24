@@ -31,6 +31,37 @@ import type {
   V3PageRow,
 } from "@/components/report/v3/types";
 
+function ReAuditButton({ url }: { url: string }) {
+  const [busy, setBusy] = useState(false);
+
+  async function runFresh() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/audit?async=true", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, async: true, forceRefresh: true }),
+      });
+      const data = await res.json() as { jobId?: string; shareToken?: string; error?: string };
+      if (!res.ok) throw new Error(data.error || "Unable to start fresh audit");
+      if (data.jobId && data.shareToken) {
+        window.location.href = `/scan?job=${encodeURIComponent(data.jobId)}&token=${encodeURIComponent(data.shareToken)}&url=${encodeURIComponent(url)}`;
+      } else if (data.shareToken) {
+        window.location.href = `/report/${encodeURIComponent(data.shareToken)}`;
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Re-audit failed");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button onClick={runFresh} disabled={busy} className="btn-secondary text-xs h-8 px-3">
+      {busy ? "Queuing..." : "Re-audit now"}
+    </button>
+  );
+}
+
 // ─── Share button ─────────────────────────────────────────────────────────────
 function ShareButton({ token }: { token: string }) {
   const [copied, setCopied] = useState(false);
@@ -676,8 +707,9 @@ function ReportContent() {
         debugData={debugData}
         topBarActions={
           <>
+            <ReAuditButton url={report.url || `https://${report.domain}`} />
             <ShareButton token={shareToken} />
-            <PDFButton auditId={auditId} isPaid={report.isPaid} />
+            <PDFButton auditId={shareToken || auditId} isPaid={report.isPaid} />
             {!report.isPaid && (
               <button onClick={() => setShowPayment(true)} className="btn-primary text-xs h-8 px-3">
                 Unlock full

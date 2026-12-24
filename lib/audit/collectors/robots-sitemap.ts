@@ -114,6 +114,7 @@ export async function collectRobotsSitemap(siteUrl: string): Promise<RobotsSitem
 
   let hasSitemapXml = false;
   let sitemapUrlCount: number | null = null;
+  let isSitemapIndex = false;
   const candidateSitemap = sitemapUrls[0] || `${origin}/sitemap.xml`;
 
   try {
@@ -124,6 +125,7 @@ export async function collectRobotsSitemap(siteUrl: string): Promise<RobotsSitem
     });
     if (res.status >= 200 && res.status < 300 && /<(urlset|sitemapindex)\b/i.test(res.body)) {
       hasSitemapXml = true;
+      isSitemapIndex = /<sitemapindex\b/i.test(res.body);
       const matches = res.body.match(/<loc>/gi);
       sitemapUrlCount = matches ? matches.length : 0;
     }
@@ -153,6 +155,7 @@ export async function collectRobotsSitemap(siteUrl: string): Promise<RobotsSitem
     sitemapUrls,
     hasSitemapXml,
     sitemapUrlCount,
+    isSitemapIndex,
     hasLlmsTxt,
   };
 }

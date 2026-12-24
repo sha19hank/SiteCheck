@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { diffTechnicalHealth } from "@/lib/audit/monitoring";
+import { isDevUnlockEnabled } from "@/lib/security/entitlements";
 import type { ComparisonResult } from "@/types";
 
 export async function GET(req: NextRequest) {
@@ -13,32 +14,50 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "domain or current audit id required" }, { status: 400 });
   }
 
+  // Strict privacy: users may ONLY compare their own audits (never other users' reports)
+  const userClient = await createClient();
+  const { data: { user } } = await userClient.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ comparison: null, technicalDiff: null, recentAudits: [] });
+  }
+
   const supabase = await createServiceClient();
 
-  // If specific IDs provided
+  // If specific IDs provided — verify BOTH belong to the signed-in user
   if (currentId && prevId) {
     const [{ data: current }, { data: previous }] = await Promise.all([
-      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid").eq("id", currentId).single(),
-      supabase.from("audits").select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid").eq("id", prevId).single(),
+      supabase
+        .from("audits")
+        .select("id,user_id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid")
+        .eq("id", currentId)
+        .eq("user_id", user.id)
+        .single(),
+      supabase
+        .from("audits")
+        .select("id,user_id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,technical_health,is_paid")
+        .eq("id", prevId)
+        .eq("user_id", user.id)
+        .single(),
     ]);
 
     if (!current || !previous) {
       return NextResponse.json({ error: "One or both audits not found" }, { status: 404 });
     }
 
-    const technicalDiff =
-      current.is_paid && current.technical_health && previous.technical_health
-        ? diffTechnicalHealth(previous.technical_health, current.technical_health)
-        : null;
+    const canSeeDiff = (Boolean(current.is_paid) || isDevUnlockEnabled()) && current.technical_health && previous.technical_health;
+    const technicalDiff = canSeeDiff
+      ? diffTechnicalHealth(previous.technical_health, current.technical_health)
+      : null;
 
     return NextResponse.json({ comparison: buildComparison(current, previous), technicalDiff });
   }
 
-  // Find last two audits for the domain
+  // Find last two audits for THIS domain belonging to THIS user only
   const { data: audits } = await supabase
     .from("audits")
     .select("id,domain,score_overall,score_performance,score_trust,score_clarity,score_conversion,created_at,share_token,technical_health,is_paid")
     .eq("domain", domain!)
+    .eq("user_id", user.id)
     .eq("status", "completed")
     .order("created_at", { ascending: false })
     .limit(10);
@@ -60,10 +79,10 @@ export async function GET(req: NextRequest) {
 
   const current  = audits[0];
   const previous = audits[1];
-  const technicalDiff =
-    current.is_paid && current.technical_health && previous.technical_health
-      ? diffTechnicalHealth(previous.technical_health, current.technical_health)
-      : null;
+  const canSeeDiff = (Boolean(current.is_paid) || isDevUnlockEnabled()) && current.technical_health && previous.technical_health;
+  const technicalDiff = canSeeDiff
+    ? diffTechnicalHealth(previous.technical_health, current.technical_health)
+    : null;
 
   return NextResponse.json({
     comparison:  buildComparison(current, previous),

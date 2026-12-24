@@ -53,6 +53,7 @@ export interface RobotsSitemapResult {
   sitemapUrls: string[];
   hasSitemapXml: boolean;
   sitemapUrlCount: number | null;
+  isSitemapIndex?: boolean;
   hasLlmsTxt: boolean;
 }
 

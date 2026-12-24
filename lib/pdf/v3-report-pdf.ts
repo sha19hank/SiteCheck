@@ -220,7 +220,7 @@ const S = StyleSheet.create({
 function SectionHead(kicker: string, title: string, color: string) {
   return React.createElement(
     View,
-    { key: `head-${kicker}`, wrap: false },
+    { key: `head-${kicker}`, wrap: false, minPresenceAhead: 95 } as never,
     React.createElement(Text, { style: [S.sectionKicker, { color }] as never }, kicker),
     React.createElement(Text, { style: S.sectionTitle }, title)
   );
@@ -343,7 +343,7 @@ function V3PdfDocument(input: V3PdfInput) {
             { style: S.heroNote },
             score === null
               ? "Fewer than 50% of weighted checks could be evaluated; no score is shown."
-              : `Deterministic audit covering ${Math.round(th.siteHealthScore.coverageRatio * 100)}% of weighted checks (rules v${th.ruleVersion}). Weights: Error 5, Warning 2, Notice 0.`
+              : `Deterministic audit covering ${Math.round(th.siteHealthScore.coverageRatio * 100)}% of weighted checks (rules v${th.ruleVersion}). Scoring weights: Error = 5 pts, Warning = 2 pts, Notice = 0 pts.`
           ),
           React.createElement(Text, { style: S.mutedText }, `Scanned URL: ${input.url}`)
         )
@@ -405,7 +405,7 @@ function V3PdfDocument(input: V3PdfInput) {
                 )
               ),
               wu.journeySteps && wu.journeySteps.length > 0
-                ? React.createElement(Text, { style: S.mutedText }, `Detected Visitor Path: ${wu.journeySteps.join("  →  ")}`)
+                ? React.createElement(Text, { style: S.mutedText }, `Detected Visitor Path: ${wu.journeySteps.join("  ->  ")}`)
                 : null
             )
       ),
@@ -464,6 +464,11 @@ function V3PdfDocument(input: V3PdfInput) {
 
       // ── SECTION 6: Site Health & Full Check Audit + Page Explorer ───────────
       SectionHead("Section 6 of 11", `Site Health & Multi-Page Audit (${otherFindings.length} checks)`, brandColor),
+      React.createElement(
+        Text,
+        { style: S.disclaimer },
+        "Status: pass / warn / fail. Scoring weights per check level: Error = 5 pts, Warning = 2 pts, Notice = 0 pts."
+      ),
       ...Array.from(byCategory.entries()).flatMap(([category, items]) => [
         React.createElement(Text, { key: `cat-${category}`, style: S.subTitle }, category.replace(/_/g, " ")),
         ...items.map(f =>
@@ -621,7 +626,13 @@ function V3PdfDocument(input: V3PdfInput) {
           View,
           { style: S.kpiBox },
           React.createElement(Text, { style: S.kpiLabel }, "Weighted Coverage"),
-          React.createElement(Text, { style: S.bodyText }, `${Math.round(th.siteHealthScore.coverageRatio * 100)}% (${th.siteHealthScore.evaluatedWeight}/${th.siteHealthScore.totalWeight})`)
+          React.createElement(Text, { style: S.bodyText }, `${Math.round(th.siteHealthScore.coverageRatio * 100)}% (${th.siteHealthScore.evaluatedWeight}/${th.siteHealthScore.totalWeight} pts)`)
+        ),
+        React.createElement(
+          View,
+          { style: S.kpiBox },
+          React.createElement(Text, { style: S.kpiLabel }, "Formula Weights"),
+          React.createElement(Text, { style: S.bodyText }, "Error = 5 pts · Warning = 2 pts · Notice = 0 pts")
         ),
         React.createElement(
           View,

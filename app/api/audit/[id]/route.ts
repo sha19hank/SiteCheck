@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import {
   filterConsultantReport,
   filterSectionInsights,
   filterTechnicalHealth,
   filterPsiRich,
+  canAccessAudit,
   isDevUnlockEnabled,
 } from "@/lib/security/entitlements";
 import type { PartialReport } from "@/types";
 
+import {
+  ANON_COOKIE_NAME,
+  verifySignedAnonCookie,
+  getAnonCookieSecret,
+} from "@/lib/auth/anon-cookie";
+
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -29,6 +36,26 @@ export async function GET(
 
   if (error || !data) {
     return NextResponse.json({ error: "Report not found" }, { status: 404 });
+  }
+
+  // Strict privacy: never expose another user's report by guessed UUID or unshared link
+  const userClient = await createClient();
+  const { data: { user } } = await userClient.auth.getUser();
+  const anonCheck = verifySignedAnonCookie(
+    req.cookies.get(ANON_COOKIE_NAME)?.value,
+    getAnonCookieSecret()
+  );
+  const allowed = canAccessAudit({
+    auditUserId: data.user_id ?? null,
+    auditAnonTokenHash: data.anon_token_hash ?? null,
+    isPublic: Boolean(data.is_public),
+    requestedByUuid: isUuid,
+    callerUserId: user?.id ?? null,
+    callerAnonTokenHash: anonCheck.valid ? anonCheck.tokenHash : null,
+    hasMatchingShareToken: !isUuid && data.share_token === id,
+  });
+  if (!allowed) {
+    return NextResponse.json({ error: "You do not have access to this report" }, { status: 403 });
   }
 
   const devUnlocked = !data.is_paid && isDevUnlockEnabled();

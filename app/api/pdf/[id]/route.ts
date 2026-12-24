@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { generateV3PDFReport } from "@/lib/pdf/v3-report-pdf";
 import { generatePDFReport } from "@/lib/pdf/generator";
-import { isDevUnlockEnabled } from "@/lib/security/entitlements";
+import { canAccessAudit, isDevUnlockEnabled } from "@/lib/security/entitlements";
+import { ANON_COOKIE_NAME, verifySignedAnonCookie, getAnonCookieSecret } from "@/lib/auth/anon-cookie";
 import type { PartialReport, SectionInsight } from "@/types";
 
 export async function GET(
@@ -22,6 +23,26 @@ export async function GET(
 
     if (error || !data) {
       return NextResponse.json({ success: false, stage: "DATABASE", reason: "Audit not found." }, { status: 404 });
+    }
+
+    const userClient = await createClient();
+    const { data: { user } } = await userClient.auth.getUser();
+    const anonCheck = verifySignedAnonCookie(
+      req.cookies.get(ANON_COOKIE_NAME)?.value,
+      getAnonCookieSecret()
+    );
+    if (
+      !canAccessAudit({
+        auditUserId: data.user_id ?? null,
+        auditAnonTokenHash: data.anon_token_hash ?? null,
+        isPublic: Boolean(data.is_public),
+        requestedByUuid: isUuid,
+        callerUserId: user?.id ?? null,
+        callerAnonTokenHash: anonCheck.valid ? anonCheck.tokenHash : null,
+        hasMatchingShareToken: !isUuid && data.share_token === id,
+      })
+    ) {
+      return NextResponse.json({ success: false, stage: "AUTH", reason: "Access denied." }, { status: 403 });
     }
 
     // Server-side entitlement check: never export locked reports (dev flag ignored in prod)
