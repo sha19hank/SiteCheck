@@ -17,6 +17,7 @@ import type {
   V3EvidenceSummary,
   V3PageRow,
   V3ExperienceReport,
+  V3FixTrackerMap,
 } from "./types";
 
 interface ReportViewV3Props {
@@ -30,6 +31,7 @@ interface ReportViewV3Props {
   scanScope: V3ScanScope | null;
   evidenceSummary: V3EvidenceSummary | null;
   experienceReport?: V3ExperienceReport | null;
+  fixTracker?: V3FixTrackerMap | null;
   pages?: V3PageRow[];
   devUnlocked?: boolean;
   showPayment: boolean;
@@ -52,6 +54,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
     scanScope,
     evidenceSummary,
     experienceReport = null,
+    fixTracker = {},
     pages = [],
     devUnlocked = false,
     showPayment,
@@ -193,6 +196,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
                 cruxData={cruxData}
                 evidenceSummary={evidenceSummary}
                 experienceReport={experienceReport}
+                fixTracker={fixTracker}
                 pages={pages}
               />
             )}

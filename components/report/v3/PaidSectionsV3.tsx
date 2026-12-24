@@ -11,7 +11,28 @@ import type {
   V3Finding,
   V3PageRow,
   V3ExperienceReport,
+  V3FixTrackerMap,
 } from "./types";
+import {
+  getEffectiveFixStatus,
+  summarizeFixTracker,
+  type FixStatus,
+  type UserSettableFixStatus,
+} from "@/lib/audit/fix-tracker";
+
+function fixBadgeStyle(status: FixStatus): string {
+  if (status === "verified") return "bg-emerald-100 text-emerald-800 border-emerald-200";
+  if (status === "fixed") return "bg-sky-50 text-sky-700 border-sky-200";
+  if (status === "in_progress") return "bg-amber-50 text-amber-800 border-amber-200";
+  return "bg-slate-100 text-slate-600 border-slate-200";
+}
+
+function fixStatusLabel(status: FixStatus): string {
+  if (status === "verified") return "Verified";
+  if (status === "fixed") return "Fixed";
+  if (status === "in_progress") return "In Progress";
+  return "New";
+}
 
 function statusPill(status: V3Finding["status"]): string {
   if (status === "pass") return "bg-emerald-50 text-emerald-700 border-emerald-200";
@@ -51,6 +72,7 @@ export function PaidSectionsV3({
   cruxData,
   evidenceSummary,
   experienceReport = null,
+  fixTracker: initialFixTracker = null,
   pages = [],
 }: {
   report: PartialReport;
@@ -60,6 +82,7 @@ export function PaidSectionsV3({
   cruxData: V3CruxData | null;
   evidenceSummary: V3EvidenceSummary | null;
   experienceReport?: V3ExperienceReport | null;
+  fixTracker?: V3FixTrackerMap | null;
   pages?: V3PageRow[];
 }) {
   const [statusFilter, setStatusFilter] = useState<"all" | "fail" | "warn" | "pass" | "unknown">("all");
@@ -67,6 +90,42 @@ export function PaidSectionsV3({
   const [section6Tab, setSection6Tab] = useState<"checks" | "pages">("checks");
   const [diff, setDiff] = useState<CrawlDiffResult | null>(null);
   const [verifyStatus, setVerifyStatus] = useState<Record<string, string>>({});
+  const [tracker, setTracker] = useState<V3FixTrackerMap>(() => initialFixTracker ?? {});
+  const [savingRule, setSavingRule] = useState<Record<string, boolean>>({});
+  const [trackerError, setTrackerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTracker(initialFixTracker ?? {});
+  }, [initialFixTracker]);
+
+  async function updateFixStatus(ruleId: string, nextStatus: UserSettableFixStatus) {
+    if (!auditId) return;
+    const prev = tracker;
+    setTrackerError(null);
+    setSavingRule(p => ({ ...p, [ruleId]: true }));
+    setTracker(p => ({
+      ...p,
+      [ruleId]: { ruleId, status: nextStatus, updatedAt: new Date().toISOString() },
+    }));
+    try {
+      const res = await fetch(`/api/audit/${auditId}/fixes`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ruleId, status: nextStatus }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || "Could not save status");
+      }
+      const data = (await res.json()) as { fixTracker?: V3FixTrackerMap };
+      if (data.fixTracker) setTracker(data.fixTracker);
+    } catch (err) {
+      setTracker(prev);
+      setTrackerError(err instanceof Error ? err.message : "Could not save status");
+    } finally {
+      setSavingRule(p => ({ ...p, [ruleId]: false }));
+    }
+  }
 
   useEffect(() => {
     if (!report.domain) return;
@@ -112,10 +171,15 @@ export function PaidSectionsV3({
     .slice()
     .sort((a, b) => (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0));
 
-  const rootCauses = report.consultantReport?.reasoningTraces?.rootCauses ?? [];
   const todayItems = playbookItems.filter(f => f.level === "error");
   const weekItems = playbookItems.filter(f => f.level === "warning");
   const laterItems = playbookItems.filter(f => f.level === "notice");
+  const verifiedRuleIds = new Set((diff?.resolved ?? []).map(r => r.ruleId));
+  const trackerSummary = summarizeFixTracker(
+    playbookItems.map(i => i.ruleId),
+    tracker,
+    verifiedRuleIds
+  );
 
   return (
     <div className="space-y-8">
@@ -517,15 +581,6 @@ export function PaidSectionsV3({
               </div>
             </div>
           </div>
-        ) : rootCauses.length > 0 ? (
-          <div className="space-y-3">
-            {rootCauses.map((rc: { title?: string; description?: string; affectedAreas?: string[] }, i: number) => (
-              <div key={i} className="rounded-xl border border-slate-200 p-4">
-                <h3 className="text-sm font-semibold text-slate-900">{rc.title || `Root Cause ${i + 1}`}</h3>
-                <p className="text-xs text-slate-600 mt-1">{rc.description}</p>
-              </div>
-            ))}
-          </div>
         ) : (
           <p className="text-sm text-slate-600">
             Re-audit this site to generate site-type-aware UX checks and evidence-backed root causes.
@@ -598,11 +653,35 @@ export function PaidSectionsV3({
 
       {/* 10. Implementation Roadmap & Fix Tracker (references ONLY — zero duplication!) */}
       <section id="section-implementation-roadmap" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 10</p>
-          <h2 className="text-xl font-bold text-slate-900">Implementation Roadmap & Fix Tracker</h2>
-          <p className="text-xs text-slate-500 mt-1">References the same playbook items sequenced by priority.</p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 10</p>
+            <h2 className="text-xl font-bold text-slate-900">Implementation Roadmap & Fix Tracker</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              References the same playbook items sequenced by priority. Track progress here — items move to Verified automatically when a re-crawl confirms they pass.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span className="px-2.5 py-1 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
+              New: {trackerSummary.new}
+            </span>
+            <span className="px-2.5 py-1 rounded-full border bg-amber-50 text-amber-800 border-amber-200">
+              In Progress: {trackerSummary.in_progress}
+            </span>
+            <span className="px-2.5 py-1 rounded-full border bg-sky-50 text-sky-700 border-sky-200">
+              Fixed: {trackerSummary.fixed}
+            </span>
+            <span className="px-2.5 py-1 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-200">
+              Verified: {trackerSummary.verified}
+            </span>
+          </div>
         </div>
+
+        {trackerError && (
+          <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+            {trackerError}
+          </p>
+        )}
 
         <div className="grid md:grid-cols-3 gap-4">
           {[
@@ -610,19 +689,41 @@ export function PaidSectionsV3({
             { label: "This Week (Warnings)", items: weekItems, tone: "border-amber-200 bg-amber-50/40" },
             { label: "Next Sprint (Notices)", items: laterItems, tone: "border-slate-200 bg-slate-50/60" },
           ].map(bucket => (
-            <div key={bucket.label} className={cn("rounded-xl border p-4 space-y-2", bucket.tone)}>
+            <div key={bucket.label} className={cn("rounded-xl border p-4 space-y-2.5", bucket.tone)}>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">{bucket.label} ({bucket.items.length})</h3>
               {bucket.items.length === 0 ? (
                 <p className="text-xs text-slate-400">None in this bucket.</p>
               ) : (
-                <ul className="space-y-1.5">
-                  {bucket.items.map(item => (
-                    <li key={item.id}>
-                      <a href={`#playbook-${item.ruleId}`} className="text-xs text-slate-700 hover:text-brand-700 underline underline-offset-2">
-                        {item.title}
-                      </a>
-                    </li>
-                  ))}
+                <ul className="space-y-2">
+                  {bucket.items.map(item => {
+                    const effective = getEffectiveFixStatus(item.ruleId, tracker, verifiedRuleIds);
+                    const isVerified = effective === "verified";
+                    return (
+                      <li key={item.id} className="rounded-lg bg-white/80 border border-slate-200/80 p-2.5 space-y-1.5">
+                        <a href={`#playbook-${item.ruleId}`} className="block text-xs font-medium text-slate-800 hover:text-brand-700 underline underline-offset-2">
+                          {item.title}
+                        </a>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", fixBadgeStyle(effective))}>
+                            {fixStatusLabel(effective)}
+                          </span>
+                          {auditId && !isVerified && (
+                            <select
+                              aria-label={`Fix status for ${item.title}`}
+                              disabled={Boolean(savingRule[item.ruleId])}
+                              value={effective}
+                              onChange={e => updateFixStatus(item.ruleId, e.target.value as UserSettableFixStatus)}
+                              className="text-[11px] rounded-md border border-slate-300 bg-white px-2 py-0.5 text-slate-700 disabled:opacity-50"
+                            >
+                              <option value="new">New</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="fixed">Fixed</option>
+                            </select>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

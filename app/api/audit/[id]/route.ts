@@ -8,6 +8,7 @@ import {
   canAccessAudit,
   isDevUnlockEnabled,
 } from "@/lib/security/entitlements";
+import { normalizeFixTrackerMap } from "@/lib/audit/fix-tracker";
 import type { PartialReport } from "@/types";
 
 import {
@@ -151,6 +152,7 @@ export async function GET(
     psiRich: filterPsiRich(data.psi_rich, isPaid),
     cruxData: isPaid ? (data.crux_data ?? null) : null,
     experienceReport: isPaid ? (wu?.experienceReport ?? null) : null,
+    fixTracker: isPaid ? normalizeFixTrackerMap(wu?.fixTracker) : {},
     pages,
     understandingSummary,
     scanScope: {

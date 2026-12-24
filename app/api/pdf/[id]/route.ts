@@ -3,6 +3,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { generateV3PDFReport } from "@/lib/pdf/v3-report-pdf";
 import { generatePDFReport } from "@/lib/pdf/generator";
 import { canAccessAudit, isDevUnlockEnabled } from "@/lib/security/entitlements";
+import { normalizeFixTrackerMap } from "@/lib/audit/fix-tracker";
 import { ANON_COOKIE_NAME, verifySignedAnonCookie, getAnonCookieSecret } from "@/lib/auth/anon-cookie";
 import type { PartialReport, SectionInsight } from "@/types";
 
@@ -101,6 +102,7 @@ export async function GET(
             }
           : null,
         experienceReport: wu?.experienceReport ?? null,
+        fixTracker: normalizeFixTrackerMap(wu?.fixTracker),
         pages: (pageRows ?? []).map(r => ({
           url: r.url,
           status: r.status,

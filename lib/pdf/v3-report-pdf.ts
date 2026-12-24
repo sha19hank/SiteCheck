@@ -12,6 +12,7 @@ import type { TechnicalHealthReport, Finding } from "@/lib/audit/technical-healt
 import type { PageSpeedRichData } from "@/lib/audit/pagespeed-rich";
 import type { CruxResult } from "@/lib/audit/collectors/types";
 import type { ExperienceReport } from "@/lib/audit/experience-engine/types";
+import type { FixTrackerMap } from "@/lib/audit/fix-tracker";
 
 export interface WhiteLabelOptions {
   brandName?: string;
@@ -65,6 +66,7 @@ export interface V3PdfInput {
   understanding?: PdfUnderstandingSummary | null;
   experienceScores?: PdfExperienceScores | null;
   experienceReport?: ExperienceReport | null;
+  fixTracker?: FixTrackerMap | null;
   pages?: PdfPageRow[];
   evidenceTotal?: number;
   evidenceSample?: PdfEvidenceItem[];
@@ -255,6 +257,14 @@ function V3PdfDocument(input: V3PdfInput) {
   const fixToday = actionable.filter(f => f.level === "error");
   const thisWeek = actionable.filter(f => f.level === "warning");
   const nextSprint = actionable.filter(f => f.level === "notice");
+  const tracker = input.fixTracker ?? {};
+  const statusTag = (ruleId: string) => {
+    const st = tracker[ruleId]?.status;
+    if (st === "verified") return "[Verified] ";
+    if (st === "fixed") return "[Fixed] ";
+    if (st === "in_progress") return "[In Progress] ";
+    return "[New] ";
+  };
 
   const mob = input.psiRich?.mobile;
   const desk = input.psiRich?.desktop;
@@ -660,7 +670,7 @@ function V3PdfDocument(input: V3PdfInput) {
           React.createElement(Text, { style: [S.bucketTitle, { color: "#be123c" }] as never }, `Fix Today (${fixToday.length})`),
           ...(fixToday.length === 0
             ? [React.createElement(Text, { key: "ft-0", style: S.mutedText }, "None in this bucket.")]
-            : fixToday.map(f => React.createElement(Text, { key: `ft-${f.id}`, style: S.bucketItem }, `• ${f.title}`)))
+            : fixToday.map(f => React.createElement(Text, { key: `ft-${f.id}`, style: S.bucketItem }, `• ${statusTag(f.ruleId)}${f.title}`)))
         ),
         React.createElement(
           View,
@@ -668,7 +678,7 @@ function V3PdfDocument(input: V3PdfInput) {
           React.createElement(Text, { style: [S.bucketTitle, { color: "#b45309" }] as never }, `This Week (${thisWeek.length})`),
           ...(thisWeek.length === 0
             ? [React.createElement(Text, { key: "tw-0", style: S.mutedText }, "None in this bucket.")]
-            : thisWeek.map(f => React.createElement(Text, { key: `tw-${f.id}`, style: S.bucketItem }, `• ${f.title}`)))
+            : thisWeek.map(f => React.createElement(Text, { key: `tw-${f.id}`, style: S.bucketItem }, `• ${statusTag(f.ruleId)}${f.title}`)))
         ),
         React.createElement(
           View,
@@ -676,7 +686,7 @@ function V3PdfDocument(input: V3PdfInput) {
           React.createElement(Text, { style: [S.bucketTitle, { color: "#475569" }] as never }, `Next Sprint (${nextSprint.length})`),
           ...(nextSprint.length === 0
             ? [React.createElement(Text, { key: "ns-0", style: S.mutedText }, "None in this bucket.")]
-            : nextSprint.map(f => React.createElement(Text, { key: `ns-${f.id}`, style: S.bucketItem }, `• ${f.title}`)))
+            : nextSprint.map(f => React.createElement(Text, { key: `ns-${f.id}`, style: S.bucketItem }, `• ${statusTag(f.ruleId)}${f.title}`)))
         )
       ),
 

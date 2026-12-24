@@ -16,6 +16,7 @@ import { crawlWebsite } from "../lib/audit/crawler";
 import { renderUrlWithBrowser } from "../lib/audit/scraper";
 import { evaluateSiteWideChecks, mergeSiteWideFindings } from "../lib/audit/technical-health";
 import { diffTechnicalHealth, filterDueSites, shouldSendAlertEmail } from "../lib/audit/monitoring";
+import { applyDiffVerifications } from "../lib/audit/fix-tracker";
 import type { TrackedSite } from "../lib/audit/monitoring";
 import { SupabaseJobRepository, WorkerLoop } from "../lib/jobs";
 import { assertSafeUrl } from "../lib/security/url-guard";
@@ -296,22 +297,61 @@ const loop = new WorkerLoop(
         );
       }
 
-      // Send regression alert email for scheduled re-crawls when new errors/regressions appear
-      if (job.kind === "recrawl" && record.technicalHealth) {
+      // Persist server-verified fixes & send regression alert email on re-crawl / verify-fix
+      if ((job.kind === "recrawl" || job.kind === "verify_fix") && record.technicalHealth) {
         try {
-          const { data: prevAudit } = await supabase
+          const { data: currMeta } = await supabase
             .from("audits")
-            .select("technical_health, share_token, user_id")
-            .eq("domain", record.domain)
-            .eq("status", "completed")
-            .neq("id", job.auditId)
-            .order("created_at", { ascending: false })
-            .limit(1)
+            .select("user_id, anon_token_hash")
+            .eq("id", job.auditId)
             .single();
 
-          if (prevAudit?.technical_health && prevAudit.user_id) {
+          let prevAudit: {
+            technical_health: any;
+            share_token: string;
+            user_id: string | null;
+            website_understanding: Record<string, any> | null;
+          } | null = null;
+
+          if (currMeta?.user_id || currMeta?.anon_token_hash) {
+            let prevQuery = supabase
+              .from("audits")
+              .select("technical_health, share_token, user_id, website_understanding")
+              .eq("domain", record.domain)
+              .eq("status", "completed")
+              .neq("id", job.auditId)
+              .order("created_at", { ascending: false })
+              .limit(1);
+
+            if (currMeta.user_id) {
+              prevQuery = prevQuery.eq("user_id", currMeta.user_id);
+            } else if (currMeta.anon_token_hash) {
+              prevQuery = prevQuery.is("user_id", null).eq("anon_token_hash", currMeta.anon_token_hash);
+            }
+            const res = await prevQuery.single();
+            prevAudit = res.data ?? null;
+          }
+
+          if (prevAudit?.technical_health) {
             const diff = diffTechnicalHealth(prevAudit.technical_health, record.technicalHealth);
-            if (shouldSendAlertEmail(diff)) {
+
+            if (diff.resolved.length > 0) {
+              const verifiedTracker = applyDiffVerifications(
+                prevAudit.website_understanding?.fixTracker,
+                diff.resolved.map(i => i.ruleId),
+                job.auditId
+              );
+              const nextWu = {
+                ...(record.websiteUnderstanding || {}),
+                fixTracker: verifiedTracker,
+              };
+              await supabase
+                .from("audits")
+                .update({ website_understanding: nextWu })
+                .eq("id", job.auditId);
+            }
+
+            if (job.kind === "recrawl" && prevAudit.user_id && shouldSendAlertEmail(diff)) {
               const { data: profile } = await supabase
                 .from("user_profiles")
                 .select("email")
@@ -331,7 +371,7 @@ const loop = new WorkerLoop(
             }
           }
         } catch {
-          // Alert emails are non-fatal
+          // Verification carry-over and alert emails are non-fatal
         }
       }
     }

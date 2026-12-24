@@ -22,7 +22,7 @@ Nothing in this plan may require payment before SiteCheck earns money. No paid A
 | **After cancellation** | Previously unlocked reports stay readable (summaries & fixes), but user cannot run new paid audits. |
 | **LLM policy** | **ALL LLM calls removed** (zero Gemini, zero Claude). 100% deterministic core and template copy. |
 | **Scraper strategy** | **HTTP-first (Cheerio) + headless browser (Playwright/Puppeteer) only for JS-shell pages.** |
-| **Legacy `consultant-engine`** | Legacy engine stays only as thin compatibility shim for V2 UI until replaced by the new Check Registry + Experience/Recommendation engines. **Zero Gemini calls, zero fabricated revenue estimates.** |
+| **Legacy `consultant-engine`** | Retired from the default V3 audit pipeline in Sprint P5.3 (`includeLegacyConsultant: true` opt-in only for legacy V2 historical rows). **Zero Gemini calls, zero fabricated revenue estimates.** |
 | **Hosting & worker** | **Local development first** (laptop worker). Oracle Cloud Always Free Arm server added later when needed for deployment; Netlify Free (or portable Node host) for web app. |
 | **Validation** | Test against **real famous websites across distinct categories** and measure classification & check accuracy against labelled fixtures. |
 | **Workspace layout** | Work strictly inside `sitecheck/` (git root). Do not touch outer `sitecheck-v1/` wrapper. |
@@ -155,8 +155,10 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 | **3** | P3.3 | Accuracy benchmark against real famous websites (SaaS, e-commerce, portfolio, blog, agency, local, JS-heavy) + launch readiness | **DONE** |
 | **3** | P3.4 | Strict cross-user audit privacy, fresh-audit policy (no 24h cache), Re-audit UX, PDF/weights/sitemap/CDN polish | **DONE** |
 | **4** | P4.x | Experience Intelligence (SaaS / vibe-coder landing pages first) + Knowledge profiles + CTA/form/feature accuracy polish | **DONE** |
-| **5** | P5.x | Consultant-grade deterministic Recommendations & Report Composer (retire legacy `consultant-engine`) + Fix Lifecycle Tracker | **NEXT** |
-| **6** | P6.x | **Frontend Redesign & Security Verification** — cohesive UI/website design pass + full client-bundle/exposure/XSS/header audit | Pending |
+| **5** | P5.1 | Canonical/geo-redirect dedup, Cloudflare DoH DNS fallback, Puppeteer SPA crawl wiring, SPA-shell fail rule & PDF note | **DONE** |
+| **5** | P5.2 | Site-specific `fixPrompt` + up to 10 exact affected URLs (UI + PDF), Lighthouse `topOpportunities` in Section 7, same-site CDN JS bundle scanning | **DONE** |
+| **5** | P5.3 | Fix Lifecycle Tracker persistence (`New -> In Progress -> Fixed -> Verified` via `PATCH /api/audit/[id]/fixes` stored in `website_understanding.fixTracker`), interactive Section 10 UI + PDF tags, retire legacy `consultant-engine` from default V3 pipeline | **DONE** |
+| **6** | P6.x | **Frontend Redesign & Security Verification** — cohesive UI/website design pass + full client-bundle/exposure/XSS/header audit | **NEXT** |
 | **7** | P7.x | **Pre-Launch Cleanup, Deployment & Validation Gate** — repo/env cleanup, Netlify Free + Oracle Cloud Always Free Arm worker, 30 site owners audited, 5 paid | Pending |
 
 *(Note: Multi-page crawling moved ahead of public paid launch per founder decision: "we will go live when the whole multipage thing is built.")*

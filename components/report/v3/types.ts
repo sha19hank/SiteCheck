@@ -1,7 +1,9 @@
 import type { FreeQuickWinPreview } from "@/lib/security/entitlements";
 import type { ExperienceReport } from "@/lib/audit/experience-engine/types";
+import type { FixTrackerMap } from "@/lib/audit/fix-tracker";
 
 export type V3ExperienceReport = ExperienceReport;
+export type V3FixTrackerMap = FixTrackerMap;
 
 export interface V3Finding {
   id: string;

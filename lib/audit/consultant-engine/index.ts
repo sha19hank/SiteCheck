@@ -1,3 +1,9 @@
+/**
+ * @deprecated Retired from the default V3 audit pipeline in Sprint P5.3.
+ * V3 reports consume `lib/audit/technical-health` + `lib/audit/experience-engine`
+ * + `lib/audit/evidence-engine` directly. Retained only for rendering historical
+ * V2 records and explicit `includeLegacyConsultant: true` opt-in.
+ */
 import {
   AuditScores,
   CategoryAudit,

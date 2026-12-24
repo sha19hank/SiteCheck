@@ -832,6 +832,8 @@ export interface UserProfile {
 export interface AuditRequest {
   url: string;
   email?: string;
+  /** Optional legacy V2 compatibility flag; disabled on V3 audits. */
+  includeLegacyConsultant?: boolean;
 }
 
 export interface AuditResponse {

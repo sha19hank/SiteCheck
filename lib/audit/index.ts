@@ -158,17 +158,24 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
     auditConfidence = "MEDIUM";
   }
 
-  const { generateConsultantReport } = await import("./consultant-engine");
-  const consultantReport = await generateConsultantReport(
-    scores,
-    scrapedData,
-    scrapeDiagnostics,
-    classification,
-    websiteUnderstanding,
-    categoryAudit,
-    pageSpeedData,
-    "enterprise"
-  );
+  // Legacy V2 `consultant-engine` shim is retired from the default V3 pipeline (Sprint P5.3).
+  // V3 reports consume `technicalHealth` + `experienceReport` + `evidenceGraph` directly.
+  const runLegacyConsultant =
+    request.includeLegacyConsultant === true || process.env.ENABLE_LEGACY_CONSULTANT === "true";
+  let consultantReport: AuditRecord["consultantReport"] = null;
+  if (runLegacyConsultant) {
+    const { generateConsultantReport } = await import("./consultant-engine");
+    consultantReport = await generateConsultantReport(
+      scores,
+      scrapedData,
+      scrapeDiagnostics,
+      classification,
+      websiteUnderstanding,
+      categoryAudit,
+      pageSpeedData,
+      "enterprise"
+    );
+  }
   const geEnd = performance.now();
 
   // ── Screenshots (optional, non-blocking) ──────────────────────────────────
