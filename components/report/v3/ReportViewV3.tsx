@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { REPORT_STRUCTURE_V3 } from "../v2/utils/reportStructure";
 import PremiumUpgradeWall from "../v2/PremiumUpgradeWall";
@@ -28,6 +29,7 @@ interface ReportViewV3Props {
   scanScope: V3ScanScope | null;
   evidenceSummary: V3EvidenceSummary | null;
   pages?: V3PageRow[];
+  devUnlocked?: boolean;
   showPayment: boolean;
   setShowPayment: (v: boolean) => void;
   justUnlocked: boolean;
@@ -48,6 +50,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
     scanScope,
     evidenceSummary,
     pages = [],
+    devUnlocked = false,
     showPayment,
     setShowPayment,
     justUnlocked,
@@ -59,6 +62,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
 
   const isPaid = Boolean(report.isPaid);
   const canViewPaid = isPaid && technicalHealth.findings.length > 0;
+  const [showDebug, setShowDebug] = useState(false);
 
   return (
     <>
@@ -91,8 +95,13 @@ export default function ReportViewV3(props: ReportViewV3Props) {
                 </svg>
               </div>
             </Link>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 flex items-center gap-2">
               <p className="text-xs text-slate-500 truncate">{report.url || report.domain}</p>
+              {devUnlocked && (
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                  Dev Unlocked
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">{topBarActions}</div>
           </div>
@@ -165,6 +174,7 @@ export default function ReportViewV3(props: ReportViewV3Props) {
                   </p>
                 </div>
                 <PremiumUpgradeWall
+                  variant="v3"
                   onUnlock={() => setShowPayment(true)}
                   price={process.env.NEXT_PUBLIC_REPORT_PRICE_INR}
                 />
@@ -189,8 +199,14 @@ export default function ReportViewV3(props: ReportViewV3Props) {
             </div>
 
             {process.env.NODE_ENV === "development" && Boolean(debugData) && (
-              <div className="print:hidden">
-                <DebugPanel data={debugData as never} scores={report.scores} />
+              <div className="print:hidden pt-2">
+                <button
+                  onClick={() => setShowDebug(v => !v)}
+                  className="text-xs font-mono text-slate-500 hover:text-slate-800 border border-slate-200 bg-white rounded-lg px-3 py-1.5"
+                >
+                  {showDebug ? "Hide" : "Show"} Developer Debug Panel
+                </button>
+                {showDebug && <DebugPanel data={debugData as never} scores={report.scores} />}
               </div>
             )}
           </main>

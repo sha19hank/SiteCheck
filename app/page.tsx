@@ -271,60 +271,84 @@ export default function HomePage() {
 
       {/* ── Pricing ──────────────────────────────────────────────────────── */}
       <section id="pricing" className="py-20 px-4 sm:px-6 bg-white border-t border-surface-100">
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <p className="label-sm mb-3">Pricing</p>
             <h2 className="text-3xl font-semibold text-surface-900 tracking-tight">Simple, honest pricing</h2>
-            <p className="text-surface-500 mt-3">No subscription required to get started</p>
+            <p className="text-surface-500 mt-3">Start free with 1 guest audit + 3 signup audits. Upgrade for multi-page crawls, fix prompts &amp; PDF exports.</p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-5 max-w-2xl mx-auto">
-            {/* Free */}
-            <div className="card p-7">
-              <p className="label-sm mb-2">Free</p>
-              <div className="text-3xl font-bold text-surface-900 mb-1">₹0</div>
-              <p className="text-sm text-surface-500 mb-6">No credit card needed</p>
-              <ul className="space-y-2.5 mb-8">
-                {["Overall growth score", "Performance & trust preview", "2 report sections", "Shareable report link"].map(item => (
-                  <li key={item} className="flex items-center gap-2 text-sm text-surface-700">
-                    <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-brand-500 shrink-0">
-                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
-                    </svg>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/" className="btn-secondary w-full justify-center">Get free report</Link>
-            </div>
-
-            {/* Full report */}
-            <div className="card p-7 border-brand-300 ring-1 ring-brand-200 relative">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                <span className="bg-brand-600 text-white text-xs font-semibold px-3 py-1 rounded-full">Most popular</span>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                name: "Free",
+                price: "₹0",
+                sub: "1 guest + 3 signup audits",
+                items: ["1 page per scan", "3 free report sections", "Health score & quick wins", "Shareable link"],
+                cta: "Start free",
+                href: "/",
+                featured: false,
+              },
+              {
+                name: "Starter",
+                price: "₹499",
+                sub: "per month · 10 audits/mo",
+                items: ["Up to 25 pages/crawl", "All 11 report sections", "PDF & CSV downloads", "Monthly re-crawl"],
+                cta: "See Starter",
+                href: "/pricing",
+                featured: false,
+              },
+              {
+                name: "Pro",
+                price: "₹1,499",
+                sub: "per month · 50 audits/mo",
+                items: ["Up to 100 pages/crawl", "All 11 report sections", "PDF & CSV downloads", "Weekly re-crawl (5 sites)"],
+                cta: "See Pro",
+                href: "/pricing",
+                featured: true,
+              },
+              {
+                name: "Agency",
+                price: "₹3,499",
+                sub: "per month · 300 audits/mo",
+                items: ["Up to 500 pages/crawl", "White-label PDF exports", "Unlimited CSV downloads", "Weekly re-crawl (20 sites)"],
+                cta: "See Agency",
+                href: "/pricing",
+                featured: false,
+              },
+            ].map(tier => (
+              <div
+                key={tier.name}
+                className={`card p-6 flex flex-col relative ${tier.featured ? "border-brand-300 ring-1 ring-brand-200" : ""}`}
+              >
+                {tier.featured && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <span className="bg-brand-600 text-white text-[11px] font-semibold px-3 py-0.5 rounded-full whitespace-nowrap">Most popular</span>
+                  </div>
+                )}
+                <p className={`label-sm mb-2 ${tier.featured ? "text-brand-600" : ""}`}>{tier.name}</p>
+                <div className="text-3xl font-bold text-surface-900 mb-1">{tier.price}</div>
+                <p className="text-xs text-surface-500 mb-5">{tier.sub}</p>
+                <ul className="space-y-2 mb-6 flex-1">
+                  {tier.items.map(item => (
+                    <li key={item} className="flex items-center gap-2 text-xs text-surface-700">
+                      <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-brand-500 shrink-0">
+                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                      </svg>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <Link href={tier.href} className={`${tier.featured ? "btn-primary" : "btn-secondary"} w-full justify-center text-xs`}>
+                  {tier.cta}
+                </Link>
               </div>
-              <p className="label-sm mb-2 text-brand-600">Full report</p>
-              <div className="text-3xl font-bold text-surface-900 mb-1">₹499</div>
-              <p className="text-sm text-surface-500 mb-6">One-time per report</p>
-              <ul className="space-y-2.5 mb-8">
-                {[
-                  "Everything in Free",
-                  "All 4 report sections",
-                  "Top 3 AI quick wins",
-                  "Clarity & conversion scores",
-                  "PDF export",
-                  "30-day report access",
-                ].map(item => (
-                  <li key={item} className="flex items-center gap-2 text-sm text-surface-700">
-                    <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-brand-500 shrink-0">
-                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
-                    </svg>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/" className="btn-primary w-full justify-center">Start free audit</Link>
-            </div>
+            ))}
           </div>
+
+          <p className="text-center text-xs text-surface-400 mt-6">
+            Annual billing saves 2 months · USD pricing available on <Link href="/pricing" className="underline hover:text-surface-700">/pricing</Link>
+          </p>
         </div>
       </section>
 

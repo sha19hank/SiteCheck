@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { generateV3PDFReport } from "@/lib/pdf/v3-report-pdf";
 import { generatePDFReport } from "@/lib/pdf/generator";
+import { isDevUnlockEnabled } from "@/lib/security/entitlements";
 import type { PartialReport, SectionInsight } from "@/types";
 
 export async function GET(
@@ -23,8 +24,8 @@ export async function GET(
       return NextResponse.json({ success: false, stage: "DATABASE", reason: "Audit not found." }, { status: 404 });
     }
 
-    // Server-side entitlement check: never export locked reports
-    if (!data.is_paid) {
+    // Server-side entitlement check: never export locked reports (dev flag ignored in prod)
+    if (!data.is_paid && !isDevUnlockEnabled()) {
       return NextResponse.json(
         { success: false, stage: "ENTITLEMENT", reason: "PDF export requires an unlocked report or active subscription." },
         { status: 403 }
@@ -38,6 +39,28 @@ export async function GET(
 
     let pdfBuffer: Buffer;
     if (data.technical_health) {
+      const wu = data.website_understanding ?? null;
+      const understanding = wu
+        ? {
+            websiteType: data.website_type || wu.websiteType || "unknown",
+            primaryGoal: wu.primaryGoal || "Unknown",
+            targetAudience: wu.targetAudience || "General Audience",
+            businessModel: wu.businessModel || "Unknown",
+            primaryCTA: wu.conversion?.primaryCTA ?? null,
+            journeySteps: Array.isArray(wu.userJourney?.steps)
+              ? wu.userJourney.steps.map((s: { label?: string }) => s.label).filter(Boolean).slice(0, 6)
+              : [],
+            confidence: typeof wu.confidence === "number" ? wu.confidence : (data.classification_confidence ?? 0),
+          }
+        : null;
+
+      const { data: pageRows } = await supabase
+        .from("audit_pages")
+        .select("url, status, depth, ttfb_ms, facts")
+        .eq("audit_id", data.id)
+        .order("depth", { ascending: true })
+        .limit(50);
+
       pdfBuffer = await generateV3PDFReport({
         domain: data.domain,
         url: data.url,
@@ -47,6 +70,33 @@ export async function GET(
         technicalHealth: data.technical_health,
         psiRich: data.psi_rich ?? null,
         cruxData: data.crux_data ?? null,
+        understanding,
+        experienceScores: data.scores
+          ? {
+              overall: data.scores.overall ?? 0,
+              trust: data.scores.trust?.score ?? 0,
+              clarity: data.scores.clarity?.score ?? 0,
+              conversion: data.scores.conversion?.score ?? 0,
+            }
+          : null,
+        pages: (pageRows ?? []).map(r => ({
+          url: r.url,
+          status: r.status,
+          depth: r.depth,
+          title: r.facts?.title ?? null,
+          wordCount: r.facts?.bodyWordCount ?? 0,
+          ttfbMs: r.ttfb_ms,
+        })),
+        evidenceTotal: data.evidence_graph?.metadata?.totalEvidence ?? 0,
+        evidenceSample: Array.isArray(data.evidence_graph?.evidence)
+          ? data.evidence_graph.evidence.slice(0, 30).map((e: Record<string, unknown>) => ({
+              id: String(e.id || ""),
+              category: String(e.category || ""),
+              title: String(e.title || ""),
+              confidence: typeof e.confidence === "number" ? e.confidence : undefined,
+            }))
+          : [],
+        engineVersion: data.engine_version || "2.0.0",
         whiteLabel: { brandName, brandColor, footerText },
       });
     } else {

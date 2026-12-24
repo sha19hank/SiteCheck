@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { buildFindingsCsv, buildPagesCsv } from "@/lib/export/csv";
+import { isDevUnlockEnabled } from "@/lib/security/entitlements";
 
 export async function GET(
   req: NextRequest,
@@ -22,7 +23,7 @@ export async function GET(
       return NextResponse.json({ error: "Audit not found" }, { status: 404 });
     }
 
-    if (!data.is_paid) {
+    if (!data.is_paid && !isDevUnlockEnabled()) {
       return NextResponse.json(
         { error: "CSV export requires an unlocked report or active subscription." },
         { status: 403 }

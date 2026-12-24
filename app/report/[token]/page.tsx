@@ -575,6 +575,7 @@ function ReportContent() {
   const [scanScope, setScanScope] = useState<V3ScanScope | null>(null);
   const [evidenceSummary, setEvidenceSummary] = useState<V3EvidenceSummary | null>(null);
   const [pages, setPages] = useState<V3PageRow[]>([]);
+  const [devUnlocked, setDevUnlocked] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -596,6 +597,7 @@ function ReportContent() {
         scanScope?: V3ScanScope | null;
         evidenceSummary?: V3EvidenceSummary | null;
         pages?: V3PageRow[];
+        devUnlocked?: boolean;
         debugData?: any;
         error?: string;
       }>)
@@ -612,6 +614,7 @@ function ReportContent() {
         if (data.scanScope) setScanScope(data.scanScope);
         if (data.evidenceSummary) setEvidenceSummary(data.evidenceSummary);
         if (Array.isArray(data.pages)) setPages(data.pages);
+        if (typeof data.devUnlocked === "boolean") setDevUnlocked(data.devUnlocked);
         if (data.debugData) setDebugData(data.debugData);
       })
       .catch(() => setError("Failed to load report"))
@@ -664,6 +667,7 @@ function ReportContent() {
         scanScope={scanScope}
         evidenceSummary={evidenceSummary}
         pages={pages}
+        devUnlocked={devUnlocked}
         showPayment={showPayment}
         setShowPayment={setShowPayment}
         justUnlocked={justUnlocked}

@@ -262,9 +262,17 @@ export function TopQuickWinsSection({
   isPaid: boolean;
   onUnlock: () => void;
 }) {
+  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
+  const statusRank: Record<string, number> = { fail: 2, warn: 1 };
   const previews = isPaid
     ? technicalHealth.findings
         .filter(f => f.status === "fail" || f.status === "warn")
+        .slice()
+        .sort((a, b) => {
+          const ld = (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0);
+          if (ld !== 0) return ld;
+          return (statusRank[b.status] ?? 0) - (statusRank[a.status] ?? 0);
+        })
         .slice(0, 3)
         .map(f => ({
           id: f.id,

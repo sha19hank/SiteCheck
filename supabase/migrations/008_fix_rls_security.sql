@@ -68,9 +68,13 @@ create table if not exists public.webhook_events (
 
 alter table public.webhook_events enable row level security;
 
+drop policy if exists "Service role can manage webhook_events" on public.webhook_events;
 create policy "Service role can manage webhook_events"
   on public.webhook_events
   for all
   to service_role
   using (true)
   with check (true);
+
+-- ─── 6. Fix UNRESTRICTED `recent_audits` view (enforce caller RLS) ───────────
+alter view if exists public.recent_audits set (security_invoker = true);

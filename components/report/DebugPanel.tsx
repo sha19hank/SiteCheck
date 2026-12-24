@@ -58,9 +58,9 @@ export default function DebugPanel({ data, scores }: DebugPanelProps) {
               ) : <p>No timing data.</p>}
             </div>
 
-            {/* AI FAILURES */}
+            {/* PIPELINE LOGS */}
             <div className="bg-white p-4 rounded border border-slate-200">
-              <h3 className="font-bold text-sm mb-3 border-b pb-2">AI Calls & Failures</h3>
+              <h3 className="font-bold text-sm mb-3 border-b pb-2">Pipeline Logs</h3>
               {data.aiFailures?.length ? (
                 <div className="space-y-4">
                   {data.aiFailures.map((log: any, i: number) => (
@@ -72,7 +72,7 @@ export default function DebugPanel({ data, scores }: DebugPanelProps) {
                     </div>
                   ))}
                 </div>
-              ) : <p>No AI failure logs.</p>}
+              ) : <p>No pipeline error logs.</p>}
             </div>
 
             {/* CLASSIFICATION COMPETITION */}
@@ -96,8 +96,8 @@ export default function DebugPanel({ data, scores }: DebugPanelProps) {
                   <div className="font-medium">{data.classification?.deterministicScore}</div>
                 </div>
                 <div>
-                  <div className="text-slate-400 font-bold mb-1">AI Status</div>
-                  <div className="font-medium uppercase">{data.classification?.aiStatus || (data.classification?.aiAgreement ? "AI_AGREEMENT" : "AI_DISAGREEMENT")}</div>
+                  <div className="text-slate-400 font-bold mb-1">Engine Mode</div>
+                  <div className="font-medium uppercase">{data.classification?.aiStatus === "AI_DISABLED" ? "DETERMINISTIC" : (data.classification?.aiStatus || "DETERMINISTIC")}</div>
                 </div>
               </div>
               

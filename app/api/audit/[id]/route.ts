@@ -5,6 +5,7 @@ import {
   filterSectionInsights,
   filterTechnicalHealth,
   filterPsiRich,
+  isDevUnlockEnabled,
 } from "@/lib/security/entitlements";
 import type { PartialReport } from "@/types";
 
@@ -30,7 +31,8 @@ export async function GET(
     return NextResponse.json({ error: "Report not found" }, { status: 404 });
   }
 
-  const isPaid = Boolean(data.is_paid);
+  const devUnlocked = !data.is_paid && isDevUnlockEnabled();
+  const isPaid = Boolean(data.is_paid) || devUnlocked;
 
   const report: PartialReport = {
     domain: data.domain,
@@ -116,6 +118,7 @@ export async function GET(
     report,
     auditId:     data.id,
     shareToken:  data.share_token,
+    devUnlocked,
     screenshots: data.screenshot_data ?? null,
     technicalHealth: filterTechnicalHealth(data.technical_health, isPaid),
     psiRich: filterPsiRich(data.psi_rich, isPaid),

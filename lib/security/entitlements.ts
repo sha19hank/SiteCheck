@@ -17,6 +17,18 @@ export const FREE_SECTION_IDS = new Set([
 ]);
 
 /**
+ * Strictly development-only report unlock helper.
+ * Always returns false in production builds/runtime regardless of env vars.
+ */
+export function isDevUnlockEnabled(): boolean {
+  return (
+    process.env.NODE_ENV === "development" &&
+    (process.env.DEV_UNLOCK_REPORTS === "true" ||
+      process.env.NEXT_PUBLIC_DEV_UNLOCK_ALL === "true")
+  );
+}
+
+/**
  * Constant-time string comparison for HMAC signatures.
  */
 export function safeCompareSignatures(expected: string, actual: string): boolean {

@@ -165,6 +165,32 @@ const loop = new WorkerLoop(
           await supabase.from("audit_pages").insert(pageRows.slice(i, i + 50));
         }
       }
+    } else if (job.auditId) {
+      // Always record the seed homepage row for 1-page scans so Page Explorer & Pages CSV are populated
+      await supabase.from("audit_pages").delete().eq("audit_id", job.auditId);
+      const sd = record.scrapedData;
+      const diag = record.scrapeDiagnostics;
+      await supabase.from("audit_pages").insert({
+        audit_id: job.auditId,
+        url: record.url,
+        final_url: diag?.finalUrl || record.url,
+        status: diag?.httpStatus ?? null,
+        depth: 0,
+        source: "seed",
+        rendered_with_browser: Boolean(diag?.isJsShell),
+        is_js_shell: Boolean(diag?.isJsShell),
+        redirect_count: diag?.redirectCount ?? 0,
+        ttfb_ms: record.pageSpeedData?.ttfb ? Math.round(record.pageSpeedData.ttfb) : null,
+        html_size_bytes: diag?.htmlLength ?? 0,
+        facts: {
+          title: sd?.title ?? null,
+          bodyWordCount: sd?.bodyWordCount ?? 0,
+          missingAltCount: 0,
+          emptyAnchorCount: 0,
+          internalLinks: [],
+          externalLinks: [],
+        },
+      });
     }
 
     await reportProgress({
