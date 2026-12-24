@@ -82,6 +82,7 @@ export interface ExposureScanResult {
   publicSourceMaps: string[];
   mixedContentUrls: string[];
   scriptsScanned: number;
+  thirdPartyScriptsSkipped?: number;
 }
 
 export interface CruxMetric {

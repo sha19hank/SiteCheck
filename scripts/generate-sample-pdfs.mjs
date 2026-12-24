@@ -183,4 +183,14 @@ for (const t of targets) {
   console.log(
     `SUMMARY: health=${th.siteHealthScore.score} | pages=${pagesCrawled}/${pagesDiscovered} | type=${wu?.websiteType} (${wu?.confidence}) | brand=${wu?.siteIdentity?.brandName} | cta="${wu?.conversion?.primaryCTA}" | audience="${wu?.targetAudience}" | expProfile="${wu?.experienceReport?.profile?.label}" | rootCauses=${wu?.experienceReport?.rootCauses?.length}`
   );
+  const secretsF = th.findings.find(f => f.ruleId === "sec.exposed_secrets");
+  const oppCount = record.psiRich?.mobile?.topOpportunities?.length ?? 0;
+  console.log(`EXPOSURE: ${secretsF?.observation}`);
+  console.log(`PSI_OPPS(mobile): ${oppCount}${(record.psiRich?.mobile?.topOpportunities ?? []).slice(0, 3).map(o => `\n  - ${o.title}${o.displayValue ? ` (${o.displayValue})` : ""}`).join("")}`);
+  const sampleActionable = th.findings.find(f => f.ruleId === "site.duplicate_titles" && f.status === "fail")
+    || th.findings.find(f => f.ruleId === "psi.mobile_performance" && (f.status === "fail" || f.status === "warn"))
+    || th.findings.find(f => f.status === "fail" || f.status === "warn");
+  if (sampleActionable) {
+    console.log(`SAMPLE_FIX_PROMPT (${sampleActionable.ruleId}):\n${sampleActionable.fixPrompt}`);
+  }
 }

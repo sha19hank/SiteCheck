@@ -13,6 +13,7 @@ import type {
   TechnicalHealthReport,
 } from "./types.ts";
 import { calculateSiteHealthScore, LEVEL_WEIGHTS } from "./score.ts";
+import { enrichFixPrompt } from "./prompt-enricher.ts";
 import { SECURITY_EXPOSURE_RULES } from "./rules/security-exposure.rules.ts";
 import { CRAWLABILITY_RULES } from "./rules/crawlability.rules.ts";
 import { ON_PAGE_RULES } from "./rules/on-page.rules.ts";
@@ -20,6 +21,7 @@ import { PERFORMANCE_QUALITY_RULES } from "./rules/performance-quality.rules.ts"
 
 export * from "./types.ts";
 export { calculateSiteHealthScore, LEVEL_WEIGHTS } from "./score.ts";
+export { enrichFixPrompt, MAX_PROMPT_AFFECTED_URLS } from "./prompt-enricher.ts";
 export { evaluateSiteWideChecks, buildPageExplorerRows, computeInboundCounts } from "./site-wide.ts";
 export type { PageExplorerRow } from "./site-wide.ts";
 
@@ -104,7 +106,15 @@ export function evaluateTechnicalHealth(ctx: TechnicalHealthContext): TechnicalH
       coverage: res.coverage ?? (res.status === "unknown" ? 0 : 1),
       whyItMatters: rule.whyItMatters,
       fix: rule.fix,
-      fixPrompt: rule.fixPrompt,
+      fixPrompt: enrichFixPrompt({
+        basePrompt: rule.fixPrompt,
+        status: res.status,
+        observation: res.observation,
+        measuredValue: res.measuredValue,
+        threshold: rule.threshold,
+        affectedUrls,
+        details: res.promptDetails,
+      }),
       howToVerify: rule.howToVerify,
       ruleId: rule.ruleId,
       ruleVersion: rule.ruleVersion,

@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   scanContentForExposures,
   extractSourceMapReference,
+  isSameSiteScriptHost,
 } from "../lib/audit/collectors/exposure-scan.ts";
 import { parseRobotsTxt } from "../lib/audit/collectors/robots-sitemap.ts";
 import { parseSpfRecord, parseDmarcRecord } from "../lib/audit/collectors/dns-email.ts";
@@ -14,8 +15,11 @@ import {
   CHECK_REGISTRY,
   calculateSiteHealthScore,
   evaluateTechnicalHealth,
+  evaluateSiteWideChecks,
+  enrichFixPrompt,
 } from "../lib/audit/technical-health/index.ts";
 import type { SiteCollectorsBundle } from "../lib/audit/collectors/types.ts";
+import type { CrawledPageRecord } from "../lib/audit/crawler/types.ts";
 
 const fixturesDir = path.join(import.meta.dirname, "fixtures");
 
@@ -213,5 +217,198 @@ describe("Site Health Score formula & Check Registry", () => {
     assert.ok(report.counts.exposureIssues >= 2); // exposed secret + missing CSP
     assert.ok(report.siteHealthScore.score !== null);
     assert.equal(report.findings.find(f => f.ruleId === "sec.exposed_secrets")?.status, "fail");
+  });
+});
+
+describe("Sprint P5.2: site-specific fixPrompts, same-site CDN bundles & opportunities", () => {
+  it("leaves passing/unknown fixPrompts untouched and enriches fail/warn prompts with measured data and max 10 URLs", () => {
+    assert.equal(
+      enrichFixPrompt({
+        basePrompt: "Base prompt.",
+        status: "pass",
+        observation: "All good.",
+        measuredValue: 0,
+        threshold: "0",
+        affectedUrls: ["https://example.com/"],
+      }),
+      "Base prompt."
+    );
+
+    const manyUrls = Array.from({ length: 13 }, (_, i) => `https://example.com/page-${i + 1}`);
+    const enriched = enrichFixPrompt({
+      basePrompt: "Fix duplicate titles.",
+      status: "fail",
+      observation: "13 canonical page(s) share duplicate <title> tags.",
+      measuredValue: 13,
+      threshold: "Unique <title> per canonical page",
+      affectedUrls: manyUrls,
+      details: ['"Example App" (13 pages)'],
+    });
+    assert.ok(enriched.includes("Fix duplicate titles."));
+    assert.ok(enriched.includes("13 canonical page(s) share duplicate <title> tags."));
+    assert.ok(enriched.includes('"Example App" (13 pages)'));
+    assert.ok(enriched.includes("https://example.com/page-1"));
+    assert.ok(enriched.includes("https://example.com/page-10"));
+    assert.equal(enriched.includes("https://example.com/page-11"), false);
+    assert.ok(enriched.includes("...and 3 more URL(s)"));
+  });
+
+  it("embeds concrete cookie names, Lighthouse opportunities, and duplicate titles inside fixPrompts", () => {
+    const html = fs.readFileSync(path.join(fixturesDir, "saas-landing.html"), "utf8");
+    const collectors: SiteCollectorsBundle = {
+      headers: {
+        available: true,
+        isHttps: true,
+        statusCode: 200,
+        finalUrl: "https://acmecloud.io/",
+        hsts: "max-age=31536000",
+        csp: "default-src 'self'",
+        xContentTypeOptions: "nosniff",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        xFrameOptions: "SAMEORIGIN",
+        contentEncoding: "br",
+        cacheControl: "public, max-age=300",
+        accessControlAllowOrigin: null,
+        accessControlAllowCredentials: null,
+        serverHeader: null,
+        poweredByHeader: null,
+        cookieIssues: ["_octo: missing HttpOnly", "sid: missing Secure"],
+        htmlSizeBytes: 12000,
+        ttfbMs: 180,
+        redirectCount: 0,
+      },
+      tls: { available: true, valid: true, issuer: "Let's Encrypt", validTo: "2027-06-01T00:00:00.000Z", daysUntilExpiry: 120, protocol: "TLSv1.3" },
+      dnsEmail: { available: true, hasSpf: true, spfRecord: "v=spf1 ~all", hasDmarc: true, dmarcRecord: "v=DMARC1; p=none;" },
+      robotsSitemap: { available: true, hasRobotsTxt: true, blocksRoot: false, blockedAiCrawlers: [], sitemapUrls: [], hasSitemapXml: true, sitemapUrlCount: 5, hasLlmsTxt: false },
+      exposure: {
+        available: true,
+        secretHits: [],
+        publicSourceMaps: [],
+        mixedContentUrls: [],
+        scriptsScanned: 3,
+        thirdPartyScriptsSkipped: 2,
+      },
+      crux: { available: false, lcpMs: { p75: null, category: null }, inpMs: { p75: null, category: null }, cls: { p75: null, category: null }, formFactor: "PHONE" },
+      pageMeta: extractPageMetaSignals(html, "https://acmecloud.io/"),
+    };
+
+    const report = evaluateTechnicalHealth({
+      url: "https://acmecloud.io/",
+      domain: "acmecloud.io",
+      collectors,
+      psi: {
+        mobile: {
+          available: true,
+          strategy: "mobile",
+          performanceScore: 62,
+          accessibilityScore: 95,
+          seoScore: 92,
+          bestPracticesScore: 96,
+          lcpSeconds: 3.4,
+          fcpSeconds: 1.8,
+          cls: 0.02,
+          tbtMs: 420,
+          speedIndexSeconds: 3.2,
+          ttfbSeconds: 0.4,
+          totalByteWeightKb: 1400,
+          consoleErrorsCount: 0,
+          deprecatedApisCount: 0,
+          topOpportunities: [
+            { id: "unused-javascript", title: "Reduce unused JavaScript", displayValue: "Est savings of 210 KiB", score: 0.2 },
+          ],
+        },
+        desktop: {
+          available: false,
+          strategy: "desktop",
+          performanceScore: null,
+          accessibilityScore: null,
+          seoScore: null,
+          bestPracticesScore: null,
+          lcpSeconds: null,
+          fcpSeconds: null,
+          cls: null,
+          tbtMs: null,
+          speedIndexSeconds: null,
+          ttfbSeconds: null,
+          totalByteWeightKb: null,
+          consoleErrorsCount: null,
+          deprecatedApisCount: null,
+          topOpportunities: [],
+        },
+      },
+    });
+
+    const cookieFinding = report.findings.find(f => f.ruleId === "sec.cookie_flags");
+    assert.ok(cookieFinding?.fixPrompt.includes("_octo: missing HttpOnly"));
+    assert.ok(cookieFinding?.fixPrompt.includes("https://acmecloud.io/"));
+
+    const perfFinding = report.findings.find(f => f.ruleId === "psi.mobile_performance");
+    assert.ok(perfFinding?.fixPrompt.includes("Reduce unused JavaScript (Est savings of 210 KiB)"));
+
+    const secretsFinding = report.findings.find(f => f.ruleId === "sec.exposed_secrets");
+    assert.ok(secretsFinding?.observation.includes("3 same-site JS bundle(s)"));
+    assert.ok(secretsFinding?.observation.includes("2 third-party script(s) skipped"));
+
+    const makePage = (url: string, title: string): CrawledPageRecord => ({
+      url,
+      finalUrl: url,
+      status: 200,
+      depth: 0,
+      source: "seed",
+      renderedWithBrowser: false,
+      isJsShell: false,
+      redirectCount: 0,
+      redirectChain: [],
+      ttfbMs: 120,
+      htmlSizeBytes: 1000,
+      contentType: "text/html",
+      title,
+      metaDescription: null,
+      h1: title,
+      h1Count: 1,
+      headingOrderIssues: 0,
+      lang: "en",
+      canonical: null,
+      robotsMeta: null,
+      hasOpenGraph: false,
+      hasViewport: true,
+      bodyWordCount: 120,
+      missingAltCount: 0,
+      totalImages: 0,
+      structuredDataCount: 0,
+      invalidStructuredDataCount: 0,
+      emptyAnchorCount: 0,
+      mixedContentCount: 0,
+      contentFingerprint: url,
+      internalLinks: [],
+      navLinks: [],
+      externalLinks: [],
+      error: null,
+    });
+    const siteFindings = evaluateSiteWideChecks([
+      makePage("https://spa.example/", "My SPA App"),
+      makePage("https://spa.example/auth", "My SPA App"),
+    ]);
+    const dupTitle = siteFindings.find(f => f.ruleId === "site.duplicate_titles");
+    assert.equal(dupTitle?.status, "fail");
+    assert.ok(dupTitle?.fixPrompt.includes('"My SPA App" (2 pages)'));
+    assert.ok(dupTitle?.fixPrompt.includes("https://spa.example/auth"));
+  });
+
+  it("identifies same-site CDN bundles safely and rejects multi-tenant siblings & spoofed hosts", () => {
+    // Allowed: exact origin, relative URL, same eTLD+1 subdomain, multi-part TLD, brand-matched CDN
+    assert.equal(isSameSiteScriptHost("/app.js", "https://stripe.com/"), true);
+    assert.equal(isSameSiteScriptHost("https://assets.stripe.com/main.js", "https://stripe.com/"), true);
+    assert.equal(isSameSiteScriptHost("https://b.stripecdn.com/v3/bundle.js", "https://stripe.com/"), true);
+    assert.equal(isSameSiteScriptHost("https://github.githubassets.com/assets/app.js", "https://github.com/"), true);
+    assert.equal(isSameSiteScriptHost("https://cdn.example.co.uk/app.js", "https://www.example.co.uk/"), true);
+    assert.equal(isSameSiteScriptHost("https://karyakram-web.onrender.com/assets/index.js", "https://karyakram-web.onrender.com/"), true);
+
+    // Rejected: shared multi-tenant sibling, spoofed prefix, third-party analytics, non-HTTP scheme
+    assert.equal(isSameSiteScriptHost("https://other-app.onrender.com/evil.js", "https://karyakram-web.onrender.com/"), false);
+    assert.equal(isSameSiteScriptHost("https://stripe.com.evil.com/steal.js", "https://stripe.com/"), false);
+    assert.equal(isSameSiteScriptHost("https://www.googletagmanager.com/gtag/js", "https://stripe.com/"), false);
+    assert.equal(isSameSiteScriptHost("https://cdn.vercel-insights.com/script.js", "https://myapp.vercel.app/"), false);
+    assert.equal(isSameSiteScriptHost("javascript:alert(1)", "https://stripe.com/"), false);
   });
 });

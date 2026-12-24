@@ -8,6 +8,7 @@
 
 import type { CrawledPageRecord } from "../crawler/types.ts";
 import { CHECK_RULE_VERSION } from "./types.ts";
+import { enrichFixPrompt } from "./prompt-enricher.ts";
 import type { CheckCategory, CheckLevel, Finding, FindingStatus } from "./types.ts";
 
 export interface PageExplorerRow {
@@ -47,8 +48,10 @@ function makeSiteFinding(
   observation: string,
   measuredValue: string | number | boolean | null,
   affectedUrls: string[],
-  pagesEvaluated: number
+  pagesEvaluated: number,
+  promptDetails?: string[]
 ): Finding {
+  const uniqueUrls = Array.from(new Set(affectedUrls)).slice(0, 50);
   return {
     id: `finding.${spec.ruleId}`,
     domain: "technical",
@@ -61,14 +64,22 @@ function makeSiteFinding(
     measuredValue,
     threshold: spec.threshold,
     evidenceIds: [],
-    affectedUrls: Array.from(new Set(affectedUrls)).slice(0, 50),
+    affectedUrls: uniqueUrls,
     pagesEvaluated,
-    pagesAffected: affectedUrls.length,
+    pagesAffected: uniqueUrls.length,
     confidence: status === "unknown" ? 0 : 1,
     coverage: pagesEvaluated > 0 ? 1 : 0,
     whyItMatters: spec.whyItMatters,
     fix: spec.fix,
-    fixPrompt: spec.fixPrompt,
+    fixPrompt: enrichFixPrompt({
+      basePrompt: spec.fixPrompt,
+      status,
+      observation,
+      measuredValue,
+      threshold: spec.threshold,
+      affectedUrls: uniqueUrls,
+      details: promptDetails,
+    }),
     howToVerify: spec.howToVerify,
     ruleId: spec.ruleId,
     ruleVersion: CHECK_RULE_VERSION,
@@ -195,9 +206,14 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
   // 2. Broken internal links (source pages linking to a crawled 4xx/5xx page)
   const brokenUrlSet = new Set(brokenPages.map(p => p.url));
   const sourcesLinkingBroken: string[] = [];
+  const brokenLinkDetails: string[] = [];
   for (const p of okPages) {
-    if (p.internalLinks.some(target => brokenUrlSet.has(target))) {
+    const brokenTargets = p.internalLinks.filter(target => brokenUrlSet.has(target));
+    if (brokenTargets.length > 0) {
       sourcesLinkingBroken.push(p.url);
+      if (brokenLinkDetails.length < 5) {
+        brokenLinkDetails.push(`${p.url} -> ${brokenTargets.slice(0, 2).join(", ")}`);
+      }
     }
   }
   findings.push(
@@ -219,12 +235,14 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         : `${sourcesLinkingBroken.length} page(s) contain internal links pointing to broken URLs.`,
       sourcesLinkingBroken.length,
       sourcesLinkingBroken,
-      okPages.length
+      okPages.length,
+      brokenLinkDetails
     )
   );
 
   // 3. Redirect chains (> 1 hop)
   const chainPages = pages.filter(p => p.redirectCount > 1);
+  const chainDetails = chainPages.slice(0, 5).map(p => `${p.url} (${p.redirectCount} hops)`);
   findings.push(
     makeSiteFinding(
       {
@@ -244,7 +262,8 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         : `${chainPages.length} URL(s) went through more than 1 redirect hop.`,
       chainPages.length,
       chainPages.map(p => p.url),
-      totalPages
+      totalPages,
+      chainDetails
     )
   );
 
@@ -279,8 +298,15 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
   // 5. Duplicate <title> tags (on canonical/finalUrl-deduplicated pages only)
   const titleGroups = groupByKey(uniqueOkPages, p => p.title?.trim().toLowerCase() || null);
   const dupTitleUrls: string[] = [];
+  const dupTitleDetails: string[] = [];
   for (const group of titleGroups.values()) {
-    if (group.length > 1) dupTitleUrls.push(...group.map(p => p.url));
+    if (group.length > 1) {
+      dupTitleUrls.push(...group.map(p => p.url));
+      const rawTitle = group[0].title?.trim().slice(0, 70) || "";
+      if (rawTitle && dupTitleDetails.length < 5) {
+        dupTitleDetails.push(`"${rawTitle}" (${group.length} pages)`);
+      }
+    }
   }
   findings.push(
     makeSiteFinding(
@@ -298,18 +324,26 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
       dupTitleUrls.length === 0 ? "pass" : "fail",
       dupTitleUrls.length === 0
         ? `Every distinct canonical page (${uniqueOkPages.length}) has a unique <title>.`
-        : `${dupTitleUrls.length} canonical page(s) share duplicate <title> tags.`,
+        : `${dupTitleUrls.length} canonical page(s) share duplicate <title> tags${dupTitleDetails[0] ? `: ${dupTitleDetails[0]}` : ""}.`,
       dupTitleUrls.length,
       dupTitleUrls,
-      uniqueOkPages.length
+      uniqueOkPages.length,
+      dupTitleDetails
     )
   );
 
   // 6. Duplicate meta descriptions (on canonical/finalUrl-deduplicated pages only)
   const descGroups = groupByKey(uniqueOkPages, p => p.metaDescription?.trim().toLowerCase() || null);
   const dupDescUrls: string[] = [];
+  const dupDescDetails: string[] = [];
   for (const group of descGroups.values()) {
-    if (group.length > 1) dupDescUrls.push(...group.map(p => p.url));
+    if (group.length > 1) {
+      dupDescUrls.push(...group.map(p => p.url));
+      const rawDesc = group[0].metaDescription?.trim().slice(0, 90) || "";
+      if (rawDesc && dupDescDetails.length < 5) {
+        dupDescDetails.push(`"${rawDesc}" (${group.length} pages)`);
+      }
+    }
   }
   findings.push(
     makeSiteFinding(
@@ -330,7 +364,8 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         : `${dupDescUrls.length} canonical page(s) share duplicate meta descriptions.`,
       dupDescUrls.length,
       dupDescUrls,
-      uniqueOkPages.length
+      uniqueOkPages.length,
+      dupDescDetails
     )
   );
 
@@ -535,7 +570,9 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
   );
 
   // 14. Empty anchor links (accessibility / internal linking)
-  const emptyAnchorUrls = okPages.filter(p => p.emptyAnchorCount > 0).map(p => p.url);
+  const emptyAnchorPages = okPages.filter(p => p.emptyAnchorCount > 0);
+  const emptyAnchorUrls = emptyAnchorPages.map(p => p.url);
+  const emptyAnchorDetails = emptyAnchorPages.slice(0, 5).map(p => `${p.url} (${p.emptyAnchorCount} empty link(s))`);
   findings.push(
     makeSiteFinding(
       {
@@ -555,7 +592,8 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         : `${emptyAnchorUrls.length} page(s) contain link(s) with no text or accessible label.`,
       emptyAnchorUrls.length,
       emptyAnchorUrls,
-      okPages.length
+      okPages.length,
+      emptyAnchorDetails
     )
   );
 

@@ -222,7 +222,7 @@ const S = StyleSheet.create({
 function SectionHead(kicker: string, title: string, color: string) {
   return React.createElement(
     View,
-    { key: `head-${kicker}`, wrap: false, minPresenceAhead: 95 } as never,
+    { key: `head-${kicker}`, wrap: false, minPresenceAhead: 130 } as never,
     React.createElement(Text, { style: [S.sectionKicker, { color }] as never }, kicker),
     React.createElement(Text, { style: S.sectionTitle }, title)
   );
@@ -292,7 +292,21 @@ function V3PdfDocument(input: V3PdfInput) {
               Text,
               { style: S.mutedText },
               `FCP: ${s.fcpSeconds !== null ? `${s.fcpSeconds.toFixed(2)}s` : "—"} · Total weight: ${s.totalByteWeightKb !== null ? `${s.totalByteWeightKb} KB` : "—"}`
-            )
+            ),
+            Array.isArray(s.topOpportunities) && s.topOpportunities.length > 0
+              ? React.createElement(
+                  View,
+                  { style: { marginTop: 4, paddingTop: 4, borderTopWidth: 0.5, borderTopColor: "#e2e8f0" } },
+                  React.createElement(Text, { style: [S.kpiLabel, { marginBottom: 2 }] as never }, "Top Opportunities"),
+                  ...s.topOpportunities.slice(0, 5).map(opp =>
+                    React.createElement(
+                      Text,
+                      { key: `${label}-${opp.id}`, style: S.rowObs },
+                      `- ${opp.title}${opp.displayValue ? ` (${opp.displayValue})` : ""}`
+                    )
+                  )
+                )
+              : null
           )
     );
 
@@ -608,6 +622,23 @@ function V3PdfDocument(input: V3PdfInput) {
               React.createElement(Text, { style: S.bodyText }, `Why it matters: ${f.whyItMatters}`),
               React.createElement(Text, { style: S.bodyText }, `Fix: ${f.fix}`),
               React.createElement(Text, { style: S.mutedText }, `Verify: ${f.howToVerify}`),
+              f.affectedUrls && f.affectedUrls.length > 0
+                ? React.createElement(
+                    View,
+                    { style: { marginTop: 3 } },
+                    React.createElement(
+                      Text,
+                      { style: S.kpiLabel },
+                      `Affected URLs (${Math.min(10, f.affectedUrls.length)} of ${f.affectedUrls.length})`
+                    ),
+                    ...f.affectedUrls.slice(0, 10).map(u =>
+                      React.createElement(Text, { key: `${f.id}-${u}`, style: S.rowObs }, `- ${u}`)
+                    ),
+                    f.affectedUrls.length > 10
+                      ? React.createElement(Text, { style: S.mutedText }, `...and ${f.affectedUrls.length - 10} more URL(s)`)
+                      : null
+                  )
+                : null,
               f.fixPrompt
                 ? React.createElement(
                     View,

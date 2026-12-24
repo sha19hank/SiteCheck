@@ -160,6 +160,120 @@ export function extractSourceMapReference(jsBody: string, scriptUrl: string): st
   }
 }
 
+const MULTI_PART_TLDS = new Set([
+  "co.uk", "org.uk", "gov.uk", "ac.uk", "me.uk",
+  "co.in", "net.in", "org.in", "gov.in", "ac.in",
+  "com.au", "net.au", "org.au", "edu.au", "gov.au",
+  "co.jp", "co.nz", "com.br", "co.za", "com.sg",
+  "com.mx", "co.kr", "com.cn", "com.hk",
+]);
+
+/**
+ * Multi-tenant hosting/CDN suffixes where sibling subdomains belong to
+ * completely different customers and must NOT be treated as same-site.
+ */
+const SHARED_TENANT_SUFFIXES = new Set([
+  "onrender.com",
+  "vercel.app",
+  "netlify.app",
+  "github.io",
+  "pages.dev",
+  "web.app",
+  "firebaseapp.com",
+  "herokuapp.com",
+  "workers.dev",
+  "cloudfront.net",
+  "amazonaws.com",
+  "railway.app",
+  "fly.dev",
+  "azurewebsites.net",
+  "glitch.me",
+  "replit.app",
+  "lovable.app",
+  "bolt.host",
+  "appspot.com",
+  "supabase.co",
+  "shopify.com",
+  "myshopify.com",
+  "wixsite.com",
+  "webflow.io",
+]);
+
+function splitDomain(hostname: string): { registrable: string; label: string; tld: string } | null {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  const parts = host.split(".").filter(Boolean);
+  if (parts.length < 2) return null;
+  const last2 = parts.slice(-2).join(".");
+  if (MULTI_PART_TLDS.has(last2) && parts.length >= 3) {
+    return {
+      registrable: parts.slice(-3).join("."),
+      label: parts[parts.length - 3],
+      tld: last2,
+    };
+  }
+  return {
+    registrable: last2,
+    label: parts[parts.length - 2],
+    tld: parts[parts.length - 1],
+  };
+}
+
+/**
+ * Pure helper: decides whether a referenced JS bundle belongs to the same site
+ * (exact origin, subdomain of same non-shared eTLD+1, or brand-matched CDN such
+ * as `b.stripecdn.com` for `stripe.com` / `github.githubassets.com` for `github.com`).
+ */
+export function isSameSiteScriptHost(scriptUrl: string, pageUrl: string): boolean {
+  let scriptParsed: URL;
+  let pageParsed: URL;
+  try {
+    scriptParsed = new URL(scriptUrl, pageUrl);
+    pageParsed = new URL(pageUrl);
+  } catch {
+    return false;
+  }
+
+  if (scriptParsed.protocol !== "https:" && scriptParsed.protocol !== "http:") {
+    return false;
+  }
+
+  // 1. Exact origin match (strictly via URL.origin, never prefix matching)
+  if (scriptParsed.origin === pageParsed.origin) {
+    return true;
+  }
+
+  const pageDomain = splitDomain(pageParsed.hostname);
+  const scriptDomain = splitDomain(scriptParsed.hostname);
+  if (!pageDomain || !scriptDomain) return false;
+
+  // Never trust sibling subdomains on shared multi-tenant hosts (e.g., *.onrender.com)
+  if (SHARED_TENANT_SUFFIXES.has(pageDomain.registrable)) {
+    return false;
+  }
+
+  // 2. Same registrable eTLD+1 (e.g., assets.stripe.com for stripe.com)
+  if (scriptDomain.registrable === pageDomain.registrable) {
+    return true;
+  }
+
+  // 3. Brand-matched first-party CDN domain (e.g., b.stripecdn.com, github.githubassets.com)
+  if (pageDomain.label.length >= 4 && scriptDomain.tld === pageDomain.tld) {
+    const allowedCdnLabels = new Set([
+      `${pageDomain.label}cdn`,
+      `${pageDomain.label}-cdn`,
+      `${pageDomain.label}static`,
+      `${pageDomain.label}-static`,
+      `${pageDomain.label}assets`,
+      `${pageDomain.label}-assets`,
+    ]);
+    if (allowedCdnLabels.has(scriptDomain.label)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export async function collectExposureScan(
   pageUrl: string,
   htmlBody: string,
@@ -170,9 +284,8 @@ export async function collectExposureScan(
   const publicSourceMaps: string[] = [];
   let scriptsScanned = 0;
 
-  let origin: string;
   try {
-    origin = new URL(pageUrl).origin;
+    new URL(pageUrl);
   } catch {
     return {
       available: true,
@@ -180,18 +293,32 @@ export async function collectExposureScan(
       publicSourceMaps,
       mixedContentUrls,
       scriptsScanned,
+      thirdPartyScriptsSkipped: 0,
     };
   }
 
-  // Only inspect up to 5 same-origin JS bundles (passive, capped, zero overload)
-  const sameOriginScripts = scriptUrls
-    .map(raw => {
-      try { return new URL(raw, pageUrl).toString(); } catch { return null; }
-    })
-    .filter((u): u is string => Boolean(u && u.startsWith(origin)))
-    .slice(0, 5);
+  // Resolve and deduplicate script URLs, then split into same-site vs third-party
+  const resolvedScripts = Array.from(
+    new Set(
+      scriptUrls
+        .map(raw => {
+          try { return new URL(raw, pageUrl).toString(); } catch { return null; }
+        })
+        .filter((u): u is string => Boolean(u))
+    )
+  );
 
-  for (const scriptUrl of sameOriginScripts) {
+  const sameSiteAll: string[] = [];
+  let thirdPartyScriptsSkipped = 0;
+  for (const u of resolvedScripts) {
+    if (isSameSiteScriptHost(u, pageUrl)) sameSiteAll.push(u);
+    else thirdPartyScriptsSkipped++;
+  }
+
+  // Inspect up to 5 same-site JS bundles (passive, SSRF-guarded, capped at 1 MB each)
+  const bundlesToScan = sameSiteAll.slice(0, 5);
+
+  for (const scriptUrl of bundlesToScan) {
     try {
       const res = await safeFetch(scriptUrl, {
         timeoutMs: 6000,
@@ -205,7 +332,7 @@ export async function collectExposureScan(
       secretHits.push(...hits);
 
       const mapUrl = extractSourceMapReference(res.body, scriptUrl);
-      if (mapUrl && mapUrl.startsWith(origin)) {
+      if (mapUrl && isSameSiteScriptHost(mapUrl, pageUrl)) {
         try {
           const mapRes = await safeFetch(mapUrl, {
             method: "HEAD",
@@ -231,5 +358,6 @@ export async function collectExposureScan(
     publicSourceMaps: Array.from(new Set(publicSourceMaps)),
     mixedContentUrls: Array.from(new Set(mixedContentUrls)).slice(0, 20),
     scriptsScanned,
+    thirdPartyScriptsSkipped,
   };
 }

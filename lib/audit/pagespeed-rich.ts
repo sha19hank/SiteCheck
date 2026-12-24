@@ -154,7 +154,7 @@ async function fetchStrategy(url: string, strategy: "mobile" | "desktop"): Promi
         return {
           id,
           title: typeof a.title === "string" ? a.title : id,
-          displayValue: typeof a.displayValue === "string" ? a.displayValue : null,
+          displayValue: typeof a.displayValue === "string" ? a.displayValue.replace(/\u00a0/g, " ") : null,
           score,
         };
       })

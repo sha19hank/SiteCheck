@@ -31,9 +31,9 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
       const hits = collectors.exposure.secretHits;
       if (hits.length === 0) {
         const scanned = collectors.exposure.scriptsScanned;
-        const note = scanned === 0
-          ? "Scanned HTML and 0 same-origin JS bundle(s) (external CDN scripts not inspected); no known secret patterns detected."
-          : `Scanned HTML and ${scanned} same-origin JS bundle(s); no known secret patterns detected.`;
+        const skipped = collectors.exposure.thirdPartyScriptsSkipped ?? 0;
+        const skippedNote = skipped > 0 ? `; ${skipped} third-party script(s) skipped` : "";
+        const note = `Scanned HTML and ${scanned} same-site JS bundle(s)${skippedNote}; no known secret patterns detected.`;
         return {
           status: "pass",
           observation: note,
@@ -46,6 +46,7 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
         observation: `Detected ${hits.length} potential exposed secret pattern(s) (redacted): ${summary}.`,
         measuredValue: hits.length,
         affectedUrls: Array.from(new Set(hits.map(h => h.sourceUrl))),
+        promptDetails: hits.slice(0, 6).map(h => `${h.kind}: ${h.redactedPreview} in ${h.sourceUrl}`),
         evidenceIds: hits.map(h => `exposure.${h.kind}`),
       };
     },
@@ -158,6 +159,7 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
         observation: `Found ${list.length} insecure http:// subresource(s) on an HTTPS page.`,
         measuredValue: list.length,
         affectedUrls: [url],
+        promptDetails: list.slice(0, 6),
         pagesEvaluated: 1,
         pagesAffected: 1,
       };
@@ -310,13 +312,19 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
     fixPrompt:
       "Review all Set-Cookie calls in my backend/auth handlers and add `Secure`, `HttpOnly`, and `SameSite=Lax` flags where appropriate.",
     howToVerify: "Inspect Set-Cookie response headers after login or initial page load.",
-    evaluate: ({ collectors }) => {
+    evaluate: ({ collectors, url }) => {
       if (!collectors.headers.available) return { status: "unknown", observation: "Response headers unavailable.", measuredValue: null };
       const issues = collectors.headers.cookieIssues;
       if (issues.length === 0) {
         return { status: "pass", observation: "No insecure Set-Cookie flags detected on the initial response.", measuredValue: 0 };
       }
-      return { status: "warn", observation: `Cookie flag issue(s): ${issues.slice(0, 4).join("; ")}`, measuredValue: issues.length };
+      return {
+        status: "warn",
+        observation: `Cookie flag issue(s): ${issues.slice(0, 4).join("; ")}`,
+        measuredValue: issues.length,
+        affectedUrls: [url],
+        promptDetails: issues.slice(0, 6),
+      };
     },
   },
 ];

@@ -63,6 +63,8 @@ export interface CheckEvaluation {
   observation: string;
   measuredValue: string | number | boolean | null;
   affectedUrls?: string[];
+  /** Optional concrete offending details appended to the copy-paste fixPrompt. */
+  promptDetails?: string[];
   pagesEvaluated?: number;
   pagesAffected?: number;
   evidenceIds?: string[];

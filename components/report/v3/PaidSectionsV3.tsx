@@ -363,23 +363,51 @@ export function PaidSectionsV3({
                 {!s?.available ? (
                   <p className="text-xs text-slate-500">Not measured on this scan.</p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    {[
-                      ["Perf", s.performanceScore],
-                      ["A11y", s.accessibilityScore],
-                      ["SEO", s.seoScore],
-                      ["Best Pr.", s.bestPracticesScore],
-                      ["LCP", s.lcpSeconds !== null && s.lcpSeconds !== undefined ? `${s.lcpSeconds}s` : "—"],
-                      ["CLS", s.cls ?? "—"],
-                      ["TBT", s.tbtMs !== null && s.tbtMs !== undefined ? `${Math.round(s.tbtMs)}ms` : "—"],
-                      ["FCP", s.fcpSeconds !== null && s.fcpSeconds !== undefined ? `${s.fcpSeconds}s` : "—"],
-                      ["Weight", s.totalByteWeightKb ? `${Math.round(s.totalByteWeightKb)} KB` : "—"],
-                    ].map(([label, val]) => (
-                      <div key={String(label)} className="bg-slate-50 rounded-lg p-2">
-                        <p className="text-[10px] text-slate-400 uppercase">{label}</p>
-                        <p className="font-bold text-slate-900">{val ?? "—"}</p>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      {[
+                        ["Perf", s.performanceScore],
+                        ["A11y", s.accessibilityScore],
+                        ["SEO", s.seoScore],
+                        ["Best Pr.", s.bestPracticesScore],
+                        ["LCP", s.lcpSeconds !== null && s.lcpSeconds !== undefined ? `${s.lcpSeconds}s` : "—"],
+                        ["CLS", s.cls ?? "—"],
+                        ["TBT", s.tbtMs !== null && s.tbtMs !== undefined ? `${Math.round(s.tbtMs)}ms` : "—"],
+                        ["FCP", s.fcpSeconds !== null && s.fcpSeconds !== undefined ? `${s.fcpSeconds}s` : "—"],
+                        ["Weight", s.totalByteWeightKb ? `${Math.round(s.totalByteWeightKb)} KB` : "—"],
+                      ].map(([label, val]) => (
+                        <div key={String(label)} className="bg-slate-50 rounded-lg p-2">
+                          <p className="text-[10px] text-slate-400 uppercase">{label}</p>
+                          <p className="font-bold text-slate-900">{val ?? "—"}</p>
+                        </div>
+                      ))}
+                    </div>
+                    {Array.isArray(s.topOpportunities) && s.topOpportunities.length > 0 ? (
+                      <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Top Opportunities ({Math.min(5, s.topOpportunities.length)})
+                        </p>
+                        <ul className="space-y-1">
+                          {s.topOpportunities.slice(0, 5).map(opp => (
+                            <li
+                              key={opp.id}
+                              className="flex items-start justify-between gap-2 text-[11px] bg-amber-50/50 border border-amber-100 rounded-md px-2.5 py-1.5"
+                            >
+                              <span className="text-slate-800">{opp.title}</span>
+                              {opp.displayValue && (
+                                <span className="text-amber-800 font-semibold whitespace-nowrap shrink-0">
+                                  {opp.displayValue}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    ))}
+                    ) : (
+                      <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-100">
+                        No major Lighthouse opportunities flagged.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -541,11 +569,26 @@ export function PaidSectionsV3({
                     <CopyPromptButton prompt={f.fixPrompt} />
                   </div>
                 </div>
+                <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+                  <strong className="text-slate-900">Observed:</strong> {f.observation}
+                </p>
                 <p className="text-xs text-slate-600"><strong className="text-slate-800">Why:</strong> {f.whyItMatters}</p>
                 <p className="text-xs text-slate-600"><strong className="text-slate-800">How:</strong> {f.fix}</p>
                 <p className="text-[11px] text-slate-500"><strong>Verify:</strong> {f.howToVerify}</p>
                 {f.affectedUrls.length > 0 && (
-                  <p className="text-[11px] text-slate-400 truncate"><strong>Affected:</strong> {f.affectedUrls.slice(0, 3).join(", ")}</p>
+                  <div className="pt-1.5 border-t border-slate-100 space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Affected URLs ({Math.min(10, f.affectedUrls.length)} of {f.affectedUrls.length})
+                    </p>
+                    <ul className="space-y-0.5 font-mono text-[11px] text-slate-600">
+                      {f.affectedUrls.slice(0, 10).map(u => (
+                        <li key={u} className="truncate">{u}</li>
+                      ))}
+                      {f.affectedUrls.length > 10 && (
+                        <li className="text-slate-400 font-sans">...and {f.affectedUrls.length - 10} more URL(s)</li>
+                      )}
+                    </ul>
+                  </div>
                 )}
               </div>
             ))}

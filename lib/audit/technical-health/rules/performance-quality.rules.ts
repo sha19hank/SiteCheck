@@ -103,7 +103,18 @@ export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
         return { status: "unknown", observation: psi?.mobile.error || "PSI mobile performance not measured.", measuredValue: null };
       }
       if (score >= 75) return { status: "pass", observation: `Lighthouse mobile performance: ${score}/100.`, measuredValue: score, pagesEvaluated: 1, pagesAffected: 0 };
-      return { status: score < 50 ? "fail" : "warn", observation: `Lighthouse mobile performance: ${score}/100 (target >= 75).`, measuredValue: score, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      const oppDetails = (psi.mobile.topOpportunities ?? [])
+        .slice(0, 5)
+        .map(o => (o.displayValue ? `${o.title} (${o.displayValue})` : o.title));
+      return {
+        status: score < 50 ? "fail" : "warn",
+        observation: `Lighthouse mobile performance: ${score}/100 (target >= 75).`,
+        measuredValue: score,
+        affectedUrls: [url],
+        promptDetails: oppDetails,
+        pagesEvaluated: 1,
+        pagesAffected: 1,
+      };
     },
   },
   {
