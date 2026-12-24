@@ -10,6 +10,7 @@ import type {
   V3EvidenceSummary,
   V3Finding,
   V3PageRow,
+  V3ExperienceReport,
 } from "./types";
 
 function statusPill(status: V3Finding["status"]): string {
@@ -49,6 +50,7 @@ export function PaidSectionsV3({
   psiRich,
   cruxData,
   evidenceSummary,
+  experienceReport = null,
   pages = [],
 }: {
   report: PartialReport;
@@ -57,6 +59,7 @@ export function PaidSectionsV3({
   psiRich: V3PsiRich | null;
   cruxData: V3CruxData | null;
   evidenceSummary: V3EvidenceSummary | null;
+  experienceReport?: V3ExperienceReport | null;
   pages?: V3PageRow[];
 }) {
   const [statusFilter, setStatusFilter] = useState<"all" | "fail" | "warn" | "pass" | "unknown">("all");
@@ -393,12 +396,100 @@ export function PaidSectionsV3({
       </section>
 
       {/* 8. Experience & Conversion Diagnosis */}
-      <section id="section-experience-diagnosis" className="scroll-mt-28 card p-6 sm:p-8 space-y-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 8</p>
-          <h2 className="text-xl font-bold text-slate-900">Experience & Conversion Diagnosis</h2>
+      <section id="section-experience-diagnosis" className="scroll-mt-28 card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Paid · Section 8</p>
+            <h2 className="text-xl font-bold text-slate-900">Experience & Conversion Diagnosis</h2>
+          </div>
+          {experienceReport && (
+            <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 self-start">
+              Profile: {experienceReport.profile.label}
+            </span>
+          )}
         </div>
-        {rootCauses.length > 0 ? (
+
+        {experienceReport ? (
+          <div className="space-y-5">
+            {experienceReport.coverageNote && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                {experienceReport.coverageNote}
+              </div>
+            )}
+
+            {/* Counts */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3">
+                <p className="text-emerald-700 font-semibold uppercase text-[10px]">Passed</p>
+                <p className="text-lg font-bold text-emerald-800">{experienceReport.counts.passed}</p>
+              </div>
+              <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+                <p className="text-amber-700 font-semibold uppercase text-[10px]">Warnings</p>
+                <p className="text-lg font-bold text-amber-800">{experienceReport.counts.warn}</p>
+              </div>
+              <div className="rounded-lg bg-rose-50 border border-rose-200 p-3">
+                <p className="text-rose-700 font-semibold uppercase text-[10px]">Fails</p>
+                <p className="text-lg font-bold text-rose-800">{experienceReport.counts.fail}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                <p className="text-slate-500 font-semibold uppercase text-[10px]">Root Causes</p>
+                <p className="text-lg font-bold text-slate-800">{experienceReport.rootCauses.length}</p>
+              </div>
+            </div>
+
+            {/* Evidence-backed Root Causes */}
+            {experienceReport.rootCauses.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Systemic Root Causes</h3>
+                {experienceReport.rootCauses.map(rc => (
+                  <div key={rc.id} className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">{rc.title}</h4>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700">
+                        {rc.confidence} confidence
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{rc.description}</p>
+                    <p className="text-[11px] text-slate-400 font-mono">
+                      Pillars: {rc.affectedPillars.join(", ")} · Signals: {rc.supportingRuleIds.join(", ")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 14 Site-Type-Aware UX Checks */}
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                UX Checks ({experienceReport.findings.length})
+              </h3>
+              <div className="space-y-2">
+                {experienceReport.findings.map(ef => (
+                  <div key={ef.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(ef.status))}>
+                          {ef.status}
+                        </span>
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">{ef.pillar}</span>
+                        <h4 className="text-sm font-semibold text-slate-900">{ef.title}</h4>
+                      </div>
+                      {(ef.status === "fail" || ef.status === "warn") && (
+                        <CopyPromptButton prompt={ef.fixPrompt} />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600">{ef.observation}</p>
+                    {(ef.status === "fail" || ef.status === "warn") && (
+                      <p className="text-[11px] text-brand-800 bg-brand-50/70 border border-brand-100 rounded-lg px-2.5 py-1.5">
+                        <strong>Fix:</strong> {ef.fix}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : rootCauses.length > 0 ? (
           <div className="space-y-3">
             {rootCauses.map((rc: { title?: string; description?: string; affectedAreas?: string[] }, i: number) => (
               <div key={i} className="rounded-xl border border-slate-200 p-4">
@@ -409,7 +500,7 @@ export function PaidSectionsV3({
           </div>
         ) : (
           <p className="text-sm text-slate-600">
-            No systemic experience root causes reached sufficient evidence confidence in this single-page scan. Full purpose-aware UX diagnosis expands in Phase 5.
+            Re-audit this site to generate site-type-aware UX checks and evidence-backed root causes.
           </p>
         )}
       </section>

@@ -150,6 +150,7 @@ export async function GET(
     technicalHealth: filterTechnicalHealth(data.technical_health, isPaid),
     psiRich: filterPsiRich(data.psi_rich, isPaid),
     cruxData: isPaid ? (data.crux_data ?? null) : null,
+    experienceReport: isPaid ? (wu?.experienceReport ?? null) : null,
     pages,
     understandingSummary,
     scanScope: {

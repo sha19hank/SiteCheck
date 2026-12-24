@@ -100,6 +100,7 @@ export async function GET(
               conversion: data.scores.conversion?.score ?? 0,
             }
           : null,
+        experienceReport: wu?.experienceReport ?? null,
         pages: (pageRows ?? []).map(r => ({
           url: r.url,
           status: r.status,

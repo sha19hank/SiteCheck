@@ -90,6 +90,42 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   // ── Phase 1D: Classification Reconciliation ──────────────────────────────────
   const { reconcileClassification } = await import("./classifier");
   const classification = reconcileClassification(deterministicClassification, websiteUnderstanding, scrapeDiagnostics, wuResult.log);
+
+  // ── Phase 4.2: Experience Intelligence Engine (Deterministic, Site-Type Aware) ─
+  const { evaluateExperience } = await import("./experience-engine");
+  const experienceReport = evaluateExperience({
+    url: scrapeDiagnostics.finalUrl || url,
+    siteType: websiteUnderstanding.websiteType || classification.websiteType || "unknown",
+    businessModel: websiteUnderstanding.businessModel,
+    title: scrapedData.title,
+    metaDescription: scrapedData.metaDescription,
+    h1s: scrapedData.h1s ?? [],
+    h2Count: scrapedData.h2s?.length ?? 0,
+    wordCount: scrapedData.bodyWordCount ?? 0,
+    isJsShell: Boolean(scrapeDiagnostics.isJsShell),
+    navLinks: scrapedData.navLinks ?? [],
+    internalLinksCount: scrapedData.internalLinks ?? 0,
+    ctaTexts: scrapedData.ctaTexts ?? [],
+    primaryCTA: (websiteUnderstanding as unknown as { conversion?: { primaryCTA?: string | null } }).conversion?.primaryCTA ?? scrapedData.ctaTexts?.[0] ?? null,
+    formCount: scrapedData.hasContactForm ? 1 : 0,
+    formFieldCount: scrapedData.formFieldCount ?? 0,
+    hasPricing: Boolean(scrapedData.hasPricing),
+    hasTestimonials: Boolean(scrapedData.hasTestimonials),
+    hasTrustBadges: Boolean(scrapedData.hasTrustBadges),
+    hasPrivacyPolicy: Boolean(scrapedData.hasPrivacyPolicy),
+    hasAboutPage: Boolean(scrapedData.hasAboutPage),
+    hasContactForm: Boolean(scrapedData.hasContactForm),
+    hasPhone: Boolean(scrapedData.hasPhone),
+    hasEmail: Boolean(scrapedData.hasEmail),
+    hasAddress: Boolean(scrapedData.hasAddress),
+    hasSocialLinks: Boolean(scrapedData.hasSocialLinks),
+    hasFooter: Boolean(scrapedData.hasFooter),
+    hasOpenGraph: Boolean(siteCollectors.pageMeta?.hasOpenGraph),
+    loginDetected: Boolean((websiteUnderstanding as unknown as { conversion?: { hasLoginFlow?: boolean } }).conversion?.hasLoginFlow),
+    signupDetected: Boolean((websiteUnderstanding as unknown as { conversion?: { hasSignupFlow?: boolean } }).conversion?.hasSignupFlow),
+    imageCount: scrapedData.imageCount ?? 0,
+  });
+  (websiteUnderstanding as unknown as { experienceReport?: unknown }).experienceReport = experienceReport;
   
   // ── Layer 2: Deterministic scoring (Base Findings) ────────────────────────
   const scores = calculateScores(scrapedData, pageSpeedData, scrapeDiagnostics.finalUrl || url);

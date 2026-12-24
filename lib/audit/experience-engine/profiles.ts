@@ -1,0 +1,143 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// Site-Type Knowledge Profiles (Sprint P4.2)
+//
+// Encodes what signals actually matter for each website archetype so we never
+// penalize a personal blog for lacking SaaS pricing or a SaaS for lacking a
+// street address.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import type { KnowledgeProfile } from "./types.ts";
+
+export const KNOWLEDGE_PROFILES: Record<string, KnowledgeProfile> = {
+  saas: {
+    siteType: "saas",
+    label: "SaaS / Web App Landing Page",
+    expectsPricing: true,
+    expectsAuth: true,
+    expectsTestimonials: true,
+    expectsTrustBadges: true,
+    expectsPrivacyLink: true,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [4, 8],
+    minReadableWords: 200,
+    strongCtaExamples: ["Start free trial", "Get started", "Sign up", "Book a demo"],
+  },
+  marketplace: {
+    siteType: "marketplace",
+    label: "Marketplace / Event & Booking Platform",
+    expectsPricing: true,
+    expectsAuth: true,
+    expectsTestimonials: true,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: true,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [4, 8],
+    minReadableWords: 150,
+    strongCtaExamples: ["Browse events", "Book tickets", "Host an event", "Explore listings"],
+  },
+  ecommerce: {
+    siteType: "ecommerce",
+    label: "E-Commerce Store",
+    expectsPricing: true,
+    expectsAuth: false,
+    expectsTestimonials: true,
+    expectsTrustBadges: true,
+    expectsPrivacyLink: true,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [4, 9],
+    minReadableWords: 120,
+    strongCtaExamples: ["Shop now", "Add to cart", "Explore collection"],
+  },
+  agency: {
+    siteType: "agency",
+    label: "Agency / Service Studio",
+    expectsPricing: false,
+    expectsAuth: false,
+    expectsTestimonials: true,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: true,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [3, 7],
+    minReadableWords: 200,
+    strongCtaExamples: ["Book a call", "Start a project", "Contact us", "View work"],
+  },
+  creator: {
+    siteType: "creator",
+    label: "Creator / Media Brand",
+    expectsPricing: false,
+    expectsAuth: false,
+    expectsTestimonials: false,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: true,
+    expectsContactPath: false,
+    expectsAboutPage: true,
+    idealNavRange: [3, 7],
+    minReadableWords: 180,
+    strongCtaExamples: ["Subscribe free", "Join newsletter", "Watch latest"],
+  },
+  blog: {
+    siteType: "blog",
+    label: "Blog / Editorial Publication",
+    expectsPricing: false,
+    expectsAuth: false,
+    expectsTestimonials: false,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: true,
+    expectsContactPath: false,
+    expectsAboutPage: true,
+    idealNavRange: [2, 7],
+    minReadableWords: 300,
+    strongCtaExamples: ["Read latest", "Subscribe"],
+  },
+  local_business: {
+    siteType: "local_business",
+    label: "Local Business",
+    expectsPricing: false,
+    expectsAuth: false,
+    expectsTestimonials: true,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: false,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [3, 7],
+    minReadableWords: 120,
+    strongCtaExamples: ["Book a table", "Call now", "Get directions"],
+  },
+  portfolio: {
+    siteType: "portfolio",
+    label: "Personal Portfolio",
+    expectsPricing: false,
+    expectsAuth: false,
+    expectsTestimonials: false,
+    expectsTrustBadges: false,
+    expectsPrivacyLink: false,
+    expectsContactPath: true,
+    expectsAboutPage: true,
+    idealNavRange: [2, 6],
+    minReadableWords: 100,
+    strongCtaExamples: ["View projects", "Hire me", "Get in touch"],
+  },
+};
+
+export const DEFAULT_PROFILE: KnowledgeProfile = {
+  siteType: "unknown",
+  label: "General Website",
+  expectsPricing: false,
+  expectsAuth: false,
+  expectsTestimonials: false,
+  expectsTrustBadges: false,
+  expectsPrivacyLink: true,
+  expectsContactPath: true,
+  expectsAboutPage: true,
+  idealNavRange: [3, 8],
+  minReadableWords: 150,
+  strongCtaExamples: ["Get started", "Contact us", "Learn more"],
+};
+
+export function getKnowledgeProfile(siteType: string): KnowledgeProfile {
+  return KNOWLEDGE_PROFILES[siteType.toLowerCase()] ?? DEFAULT_PROFILE;
+}

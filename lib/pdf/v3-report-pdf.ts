@@ -11,6 +11,7 @@ import { Document, Page, View, Text, StyleSheet, renderToBuffer } from "@react-p
 import type { TechnicalHealthReport, Finding } from "@/lib/audit/technical-health/types";
 import type { PageSpeedRichData } from "@/lib/audit/pagespeed-rich";
 import type { CruxResult } from "@/lib/audit/collectors/types";
+import type { ExperienceReport } from "@/lib/audit/experience-engine/types";
 
 export interface WhiteLabelOptions {
   brandName?: string;
@@ -63,6 +64,7 @@ export interface V3PdfInput {
   cruxData?: CruxResult | null;
   understanding?: PdfUnderstandingSummary | null;
   experienceScores?: PdfExperienceScores | null;
+  experienceReport?: ExperienceReport | null;
   pages?: PdfPageRow[];
   evidenceTotal?: number;
   evidenceSample?: PdfEvidenceItem[];
@@ -545,6 +547,41 @@ function V3PdfDocument(input: V3PdfInput) {
             )
           )
         : React.createElement(Text, { style: S.mutedText }, "Experience scores unavailable."),
+      ...(input.experienceReport
+        ? [
+            React.createElement(
+              Text,
+              { key: "exp-profile", style: S.disclaimer },
+              `Knowledge Profile: ${input.experienceReport.profile.label}  ·  Passed: ${input.experienceReport.counts.passed}  ·  Warnings: ${input.experienceReport.counts.warn}  ·  Fails: ${input.experienceReport.counts.fail}`
+            ),
+            ...input.experienceReport.rootCauses.map(rc =>
+              React.createElement(
+                View,
+                { key: `rc-${rc.id}`, style: S.card, wrap: false },
+                React.createElement(
+                  View,
+                  { style: S.cardTop },
+                  React.createElement(Text, { style: S.cardTitle }, `Root Cause: ${rc.title}`),
+                  React.createElement(Text, { style: [S.statusTag, { color: "#be123c" }] as never }, `${rc.confidence} conf`)
+                ),
+                React.createElement(Text, { style: S.bodyText }, rc.description)
+              )
+            ),
+            ...input.experienceReport.findings.map(ef =>
+              React.createElement(
+                View,
+                { key: `ef-${ef.id}`, style: S.compactRow, wrap: false },
+                React.createElement(
+                  View,
+                  { style: S.rowLeft },
+                  React.createElement(Text, { style: S.rowTitle }, `[${ef.pillar.toUpperCase()}] ${ef.title}`),
+                  React.createElement(Text, { style: S.rowObs }, ef.observation)
+                ),
+                React.createElement(Text, { style: [S.statusTag, { color: levelColor(ef.level, ef.status) }] as never }, ef.status)
+              )
+            ),
+          ]
+        : []),
 
       // ── SECTION 9: Prioritized Fix Playbook & Copy-Paste Fix Prompts ────────
       SectionHead("Section 9 of 11", `Prioritized Fix Playbook & Fix Prompts (${actionable.length} items)`, brandColor),

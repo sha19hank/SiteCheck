@@ -29,6 +29,7 @@ import type {
   V3ScanScope,
   V3EvidenceSummary,
   V3PageRow,
+  V3ExperienceReport,
 } from "@/components/report/v3/types";
 
 function ReAuditButton({ url }: { url: string }) {
@@ -605,6 +606,7 @@ function ReportContent() {
   const [understandingSummary, setUnderstandingSummary] = useState<V3UnderstandingSummary | null>(null);
   const [scanScope, setScanScope] = useState<V3ScanScope | null>(null);
   const [evidenceSummary, setEvidenceSummary] = useState<V3EvidenceSummary | null>(null);
+  const [experienceReport, setExperienceReport] = useState<V3ExperienceReport | null>(null);
   const [pages, setPages] = useState<V3PageRow[]>([]);
   const [devUnlocked, setDevUnlocked] = useState(false);
 
@@ -627,6 +629,7 @@ function ReportContent() {
         understandingSummary?: V3UnderstandingSummary | null;
         scanScope?: V3ScanScope | null;
         evidenceSummary?: V3EvidenceSummary | null;
+        experienceReport?: V3ExperienceReport | null;
         pages?: V3PageRow[];
         devUnlocked?: boolean;
         debugData?: any;
@@ -644,6 +647,7 @@ function ReportContent() {
         if (data.understandingSummary) setUnderstandingSummary(data.understandingSummary);
         if (data.scanScope) setScanScope(data.scanScope);
         if (data.evidenceSummary) setEvidenceSummary(data.evidenceSummary);
+        if (data.experienceReport) setExperienceReport(data.experienceReport);
         if (Array.isArray(data.pages)) setPages(data.pages);
         if (typeof data.devUnlocked === "boolean") setDevUnlocked(data.devUnlocked);
         if (data.debugData) setDebugData(data.debugData);
@@ -697,6 +701,7 @@ function ReportContent() {
         understandingSummary={understandingSummary}
         scanScope={scanScope}
         evidenceSummary={evidenceSummary}
+        experienceReport={experienceReport}
         pages={pages}
         devUnlocked={devUnlocked}
         showPayment={showPayment}

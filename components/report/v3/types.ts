@@ -1,4 +1,7 @@
 import type { FreeQuickWinPreview } from "@/lib/security/entitlements";
+import type { ExperienceReport } from "@/lib/audit/experience-engine/types";
+
+export type V3ExperienceReport = ExperienceReport;
 
 export interface V3Finding {
   id: string;

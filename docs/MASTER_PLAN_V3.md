@@ -154,8 +154,8 @@ Every section has **one distinct job** — zero duplicated recommendation lists,
 | **3** | P3.2 | Razorpay subscriptions (`Starter/Pro/Agency`) + idempotent webhooks + legal/pricing pages | **DONE** |
 | **3** | P3.3 | Accuracy benchmark against real famous websites (SaaS, e-commerce, portfolio, blog, agency, local, JS-heavy) + launch readiness | **DONE** |
 | **3** | P3.4 | Strict cross-user audit privacy, fresh-audit policy (no 24h cache), Re-audit UX, PDF/weights/sitemap/CDN polish | **DONE** |
-| **4** | P4.x | Experience Intelligence (SaaS / vibe-coder landing pages first) + Knowledge profiles + CTA/form/feature accuracy polish | **NEXT** |
-| **5** | P5.x | Consultant-grade deterministic Recommendations & Report Composer (retire legacy `consultant-engine`) + Fix Lifecycle Tracker | Pending |
+| **4** | P4.x | Experience Intelligence (SaaS / vibe-coder landing pages first) + Knowledge profiles + CTA/form/feature accuracy polish | **DONE** |
+| **5** | P5.x | Consultant-grade deterministic Recommendations & Report Composer (retire legacy `consultant-engine`) + Fix Lifecycle Tracker | **NEXT** |
 | **6** | P6.x | **Frontend Redesign & Security Verification** — cohesive UI/website design pass + full client-bundle/exposure/XSS/header audit | Pending |
 | **7** | P7.x | **Pre-Launch Cleanup, Deployment & Validation Gate** — repo/env cleanup, Netlify Free + Oracle Cloud Always Free Arm worker, 30 site owners audited, 5 paid | Pending |
 
