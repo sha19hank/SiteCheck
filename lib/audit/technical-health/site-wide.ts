@@ -132,11 +132,37 @@ export function buildPageExplorerRows(pages: CrawledPageRecord[]): PageExplorerR
   });
 }
 
+/**
+ * Collapses pages that resolve to the same `finalUrl` or declare the same
+ * `canonical` target so geo-redirects (e.g. `/pricing` -> `/in/pricing`) and
+ * intentionally canonicalized aliases are never falsely flagged as duplicates.
+ */
+function deduplicateCanonicalPages(okPages: CrawledPageRecord[]): CrawledPageRecord[] {
+  const seen = new Set<string>();
+  const unique: CrawledPageRecord[] = [];
+  for (const p of okPages) {
+    const normFinal = (p.finalUrl || p.url).replace(/\/+$/, "").toLowerCase();
+    const normCanon = p.canonical
+      ? (() => {
+          try { return new URL(p.canonical, p.finalUrl || p.url).toString().replace(/\/+$/, "").toLowerCase(); }
+          catch { return p.canonical.trim().replace(/\/+$/, "").toLowerCase(); }
+        })()
+      : null;
+    const key = normCanon || normFinal;
+    if (seen.has(key) || seen.has(normFinal)) continue;
+    seen.add(key);
+    seen.add(normFinal);
+    unique.push(p);
+  }
+  return unique;
+}
+
 export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
   if (pages.length === 0) return [];
 
   const totalPages = pages.length;
   const okPages = pages.filter(p => p.status !== null && p.status >= 200 && p.status < 300);
+  const uniqueOkPages = deduplicateCanonicalPages(okPages);
   const brokenPages = pages.filter(p => p.status === null || p.status >= 400);
   const pageByUrl = new Map(pages.map(p => [p.url, p]));
   const inbound = computeInboundCounts(pages);
@@ -250,8 +276,8 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
     )
   );
 
-  // 5. Duplicate <title> tags
-  const titleGroups = groupByKey(okPages, p => p.title?.trim().toLowerCase() || null);
+  // 5. Duplicate <title> tags (on canonical/finalUrl-deduplicated pages only)
+  const titleGroups = groupByKey(uniqueOkPages, p => p.title?.trim().toLowerCase() || null);
   const dupTitleUrls: string[] = [];
   for (const group of titleGroups.values()) {
     if (group.length > 1) dupTitleUrls.push(...group.map(p => p.url));
@@ -263,24 +289,24 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         category: "on_page",
         level: "error",
         title: "Duplicate <title> tags across pages",
-        threshold: "Unique <title> per page",
+        threshold: "Unique <title> per canonical page",
         whyItMatters: "Duplicate titles make pages compete in search results and confuse visitors switching tabs.",
         fix: "Give each distinct page a unique, descriptive <title>.",
         fixPrompt: "Review the listed URLs sharing identical <title> tags and give each route unique metadata summarizing its specific content.",
-        howToVerify: "Re-crawl and confirm 0 duplicate titles across 2xx pages.",
+        howToVerify: "Re-crawl and confirm 0 duplicate titles across distinct canonical pages.",
       },
       dupTitleUrls.length === 0 ? "pass" : "fail",
       dupTitleUrls.length === 0
-        ? "Every crawled 2xx page has a unique <title>."
-        : `${dupTitleUrls.length} page(s) share duplicate <title> tags.`,
+        ? `Every distinct canonical page (${uniqueOkPages.length}) has a unique <title>.`
+        : `${dupTitleUrls.length} canonical page(s) share duplicate <title> tags.`,
       dupTitleUrls.length,
       dupTitleUrls,
-      okPages.length
+      uniqueOkPages.length
     )
   );
 
-  // 6. Duplicate meta descriptions
-  const descGroups = groupByKey(okPages, p => p.metaDescription?.trim().toLowerCase() || null);
+  // 6. Duplicate meta descriptions (on canonical/finalUrl-deduplicated pages only)
+  const descGroups = groupByKey(uniqueOkPages, p => p.metaDescription?.trim().toLowerCase() || null);
   const dupDescUrls: string[] = [];
   for (const group of descGroups.values()) {
     if (group.length > 1) dupDescUrls.push(...group.map(p => p.url));
@@ -292,7 +318,7 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         category: "on_page",
         level: "warning",
         title: "Duplicate meta descriptions across pages",
-        threshold: "Unique meta description per page",
+        threshold: "Unique meta description per canonical page",
         whyItMatters: "Repeated snippets lower search click-through clarity and hide what makes each page distinct.",
         fix: "Write a tailored 50–160 character meta description per page.",
         fixPrompt: "Replace duplicated meta descriptions on the listed pages with unique, concise descriptions specific to each route.",
@@ -300,16 +326,16 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
       },
       dupDescUrls.length === 0 ? "pass" : "warn",
       dupDescUrls.length === 0
-        ? "No duplicate meta descriptions detected."
-        : `${dupDescUrls.length} page(s) share duplicate meta descriptions.`,
+        ? "No duplicate meta descriptions detected across distinct canonical pages."
+        : `${dupDescUrls.length} canonical page(s) share duplicate meta descriptions.`,
       dupDescUrls.length,
       dupDescUrls,
-      okPages.length
+      uniqueOkPages.length
     )
   );
 
-  // 7. Duplicate content fingerprints
-  const fpGroups = groupByKey(okPages, p => p.contentFingerprint);
+  // 7. Duplicate content fingerprints (on canonical/finalUrl-deduplicated pages only)
+  const fpGroups = groupByKey(uniqueOkPages, p => p.contentFingerprint);
   const dupContentUrls: string[] = [];
   for (const group of fpGroups.values()) {
     if (group.length > 1) dupContentUrls.push(...group.map(p => p.url));
@@ -321,7 +347,7 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         category: "on_page",
         level: "warning",
         title: "Duplicate page content detected",
-        threshold: "Distinct content fingerprint per URL",
+        threshold: "Distinct content fingerprint per canonical URL",
         whyItMatters: "Identical pages dilute search indexing and often indicate unintended duplicate routes.",
         fix: "Consolidate duplicate routes with 301 redirects or explicit canonical tags.",
         fixPrompt: "Inspect the listed URLs with identical body content. Either differentiate them, redirect duplicates (301), or add canonical tags pointing to the primary URL.",
@@ -329,11 +355,11 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
       },
       dupContentUrls.length === 0 ? "pass" : "warn",
       dupContentUrls.length === 0
-        ? "No duplicate page bodies detected via content fingerprints."
-        : `${dupContentUrls.length} page(s) share identical normalized body content.`,
+        ? "No duplicate page bodies detected across distinct canonical pages."
+        : `${dupContentUrls.length} canonical page(s) share identical normalized body content.`,
       dupContentUrls.length,
       dupContentUrls,
-      okPages.length
+      uniqueOkPages.length
     )
   );
 

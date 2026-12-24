@@ -347,7 +347,14 @@ function V3PdfDocument(input: V3PdfInput) {
               ? "Fewer than 50% of weighted checks could be evaluated; no score is shown."
               : `Deterministic audit covering ${Math.round(th.siteHealthScore.coverageRatio * 100)}% of weighted checks (rules v${th.ruleVersion}). Scoring weights: Error = 5 pts, Warning = 2 pts, Notice = 0 pts.`
           ),
-          React.createElement(Text, { style: S.mutedText }, `Scanned URL: ${input.url}`)
+          React.createElement(Text, { style: S.mutedText }, `Scanned URL: ${input.url}`),
+          th.findings.some(f => f.ruleId === "onpage.thin_content" && f.status === "fail")
+            ? React.createElement(
+                Text,
+                { style: [S.statusTag, { color: "#b45309", marginTop: 3 }] as never },
+                "NOTE: Client-rendered SPA shell detected (< 25 words in raw HTML). Scores reflect the empty shell."
+              )
+            : null
         )
       ),
       React.createElement(

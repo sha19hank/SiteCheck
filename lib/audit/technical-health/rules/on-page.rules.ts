@@ -295,9 +295,20 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
     evaluate: ({ collectors, url }) => {
       const meta = collectors.pageMeta;
       if (!meta) return { status: "unknown", observation: "HTML unavailable.", measuredValue: null };
-      return meta.bodyWordCount >= 100
-        ? { status: "pass", observation: `Page contains ${meta.bodyWordCount} readable words in HTML.`, measuredValue: meta.bodyWordCount, pagesEvaluated: 1, pagesAffected: 0 }
-        : { status: "warn", observation: `Initial HTML has only ${meta.bodyWordCount} readable word(s).`, measuredValue: meta.bodyWordCount, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      if (meta.bodyWordCount >= 100) {
+        return { status: "pass", observation: `Page contains ${meta.bodyWordCount} readable words in HTML.`, measuredValue: meta.bodyWordCount, pagesEvaluated: 1, pagesAffected: 0 };
+      }
+      const isEmptyShell = meta.bodyWordCount < 25;
+      return {
+        status: isEmptyShell ? "fail" : "warn",
+        observation: isEmptyShell
+          ? `Initial HTML has only ${meta.bodyWordCount} readable word(s) — client-rendered SPA shell hides content from crawlers.`
+          : `Initial HTML has only ${meta.bodyWordCount} readable word(s).`,
+        measuredValue: meta.bodyWordCount,
+        affectedUrls: [url],
+        pagesEvaluated: 1,
+        pagesAffected: 1,
+      };
     },
   },
 ];

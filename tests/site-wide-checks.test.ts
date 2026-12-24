@@ -212,4 +212,52 @@ describe("evaluateSiteWideChecks (planted faults fixture)", () => {
     const mergedAgain = mergeSiteWideFindings(merged, siteFindings);
     assert.equal(mergedAgain.findings.length, merged.findings.length);
   });
+
+  it("does not falsely flag geo-redirected or canonicalized aliases as duplicates", () => {
+    const pages: CrawledPageRecord[] = [
+      makePage({
+        url: "https://stripe.com/",
+        finalUrl: "https://stripe.com/in",
+        canonical: "https://stripe.com/in",
+        title: "Stripe | Financial Infrastructure",
+        metaDescription: "Payments platform",
+        contentFingerprint: "same-hash-home",
+        depth: 0,
+        source: "seed",
+      }),
+      makePage({
+        url: "https://stripe.com/in",
+        finalUrl: "https://stripe.com/in",
+        canonical: "https://stripe.com/in",
+        title: "Stripe | Financial Infrastructure",
+        metaDescription: "Payments platform",
+        contentFingerprint: "same-hash-home",
+        depth: 1,
+      }),
+      makePage({
+        url: "https://stripe.com/pricing",
+        finalUrl: "https://stripe.com/in/pricing",
+        canonical: "https://stripe.com/in/pricing",
+        title: "Stripe Pricing",
+        metaDescription: "Pricing info",
+        contentFingerprint: "same-hash-pricing",
+        depth: 1,
+      }),
+      makePage({
+        url: "https://stripe.com/in/pricing",
+        finalUrl: "https://stripe.com/in/pricing",
+        canonical: "https://stripe.com/in/pricing",
+        title: "Stripe Pricing",
+        metaDescription: "Pricing info",
+        contentFingerprint: "same-hash-pricing",
+        depth: 1,
+      }),
+    ];
+
+    const findings = evaluateSiteWideChecks(pages);
+    const byRule = new Map(findings.map(f => [f.ruleId, f]));
+    assert.equal(byRule.get("site.duplicate_titles")?.status, "pass");
+    assert.equal(byRule.get("site.duplicate_descriptions")?.status, "pass");
+    assert.equal(byRule.get("site.duplicate_content")?.status, "pass");
+  });
 });

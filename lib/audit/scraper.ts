@@ -51,6 +51,48 @@ async function getBrowser() {
   }
 }
 
+/**
+ * Standalone headless browser renderer reused by the multi-page crawler when a
+ * seed or discovered page is a client-rendered JS shell (SSRF-guarded on every hop).
+ */
+export async function renderUrlWithBrowser(url: string): Promise<{ html: string; finalUrl: string; status: number } | null> {
+  await assertSafeUrl(url);
+  let browser;
+  try {
+    browser = await getBrowser();
+    const page = await browser.newPage();
+    await page.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36");
+    await page.setViewport({ width: 1366, height: 768 });
+    await page.setRequestInterception(true);
+    page.on("request", async (req) => {
+      const type = req.resourceType();
+      const reqUrl = req.url();
+      if (["image", "media", "font"].includes(type)) {
+        req.abort();
+        return;
+      }
+      try {
+        if (req.isNavigationRequest()) await assertSafeUrl(reqUrl);
+        else validateUrlSyntax(reqUrl);
+        req.continue();
+      } catch {
+        req.abort();
+      }
+    });
+    const response = await page.goto(url, { waitUntil: "networkidle2", timeout: 15000 });
+    const finalUrl = page.url();
+    await assertSafeUrl(finalUrl);
+    const html = await page.content();
+    return { html, finalUrl, status: response?.status() ?? 200 };
+  } catch {
+    return null;
+  } finally {
+    if (browser) {
+      try { await browser.close(); } catch { /* ignore */ }
+    }
+  }
+}
+
 export async function scrapeUrl(url: string): Promise<{ scrapedData: ScrapedData, scrapeDiagnostics: ScrapeDiagnostics }> {
   let html = "";
   let renderedHtml = "";

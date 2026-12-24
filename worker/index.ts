@@ -13,6 +13,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { runAudit } from "../lib/audit";
 import { crawlWebsite } from "../lib/audit/crawler";
+import { renderUrlWithBrowser } from "../lib/audit/scraper";
 import { evaluateSiteWideChecks, mergeSiteWideFindings } from "../lib/audit/technical-health";
 import { diffTechnicalHealth, filterDueSites, shouldSendAlertEmail } from "../lib/audit/monitoring";
 import type { TrackedSite } from "../lib/audit/monitoring";
@@ -99,8 +100,9 @@ const loop = new WorkerLoop(
 
       const crawlResult = await crawlWebsite(
         url,
-        { maxPages: pageLimit, maxDepth: 3, maxDurationMs: 120_000, delayMs: 250 },
+        { maxPages: pageLimit, maxDepth: 3, maxDurationMs: 120_000, delayMs: 250, maxJsRenders: 3 },
         {
+          renderJsFn: renderUrlWithBrowser,
           onProgress: async (ev) => {
             await reportProgress({
               stage: "fetching",

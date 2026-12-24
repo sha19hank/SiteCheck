@@ -81,6 +81,7 @@ function loadTs(filePath) {
 }
 
 const { runAudit } = loadTs(path.join(ROOT, "lib/audit/index.ts"));
+const { renderUrlWithBrowser } = loadTs(path.join(ROOT, "lib/audit/scraper.ts"));
 const { crawlWebsite } = loadTs(path.join(ROOT, "lib/audit/crawler/index.ts"));
 const { evaluateSiteWideChecks, mergeSiteWideFindings } = loadTs(path.join(ROOT, "lib/audit/technical-health/index.ts"));
 const { generateV3PDFReport } = loadTs(path.join(ROOT, "lib/pdf/v3-report-pdf.ts"));
@@ -102,12 +103,17 @@ for (const t of targets) {
   let pages = [];
 
   try {
-    const crawlRes = await crawlWebsite(t.url, {
-      maxPages: t.pageLimit,
-      maxDepth: 2,
-      maxDurationMs: 45_000,
-      delayMs: 200,
-    });
+    const crawlRes = await crawlWebsite(
+      t.url,
+      {
+        maxPages: t.pageLimit,
+        maxDepth: 2,
+        maxDurationMs: 45_000,
+        delayMs: 200,
+        maxJsRenders: 3,
+      },
+      { renderJsFn: renderUrlWithBrowser }
+    );
     pagesCrawled = crawlRes.pagesCrawled;
     pagesDiscovered = crawlRes.pagesDiscovered;
     if (crawlRes.pages.length > 0 && th) {
