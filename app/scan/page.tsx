@@ -16,14 +16,19 @@ function ScanContent() {
   const searchParams = useSearchParams();
   const router       = useRouter();
   const url          = searchParams.get("url") ?? "";
+  const initialJobId = searchParams.get("job") ?? "";
+  const initialToken = searchParams.get("token") ?? "";
   const pagesParam   = Math.max(1, Math.min(25, Number(searchParams.get("pages")) || 1));
   const domain       = extractDomain(url);
 
   const [currentStep, setCurrentStep]   = useState(0);
   const [completedSteps, setCompleted]  = useState<Set<number>>(new Set());
   const [error, setError]               = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [dots, setDots]                 = useState("");
   const hasFetched = useRef(false);
+  const activeJobRef = useRef<{ jobId: string; shareToken: string } | null>(null);
+  const isMountedRef = useRef(true);
 
   // Animated dots for "loading" feel
   useEffect(() => {
@@ -50,10 +55,10 @@ function ScanContent() {
     advance();
   }, []);
 
-  // Kick off actual audit (supports real async job polling when queue returns 202)
+  // Kick off actual audit (Strict-Mode safe async job polling)
   useEffect(() => {
-    if (!url || hasFetched.current) return;
-    hasFetched.current = true;
+    isMountedRef.current = true;
+    if (!url) return;
 
     if (!url.startsWith("http")) {
       setError("Invalid URL. Please go back and try again.");
@@ -73,79 +78,97 @@ function ScanContent() {
     };
 
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
 
     const pollJob = (jobId: string, shareToken: string) => {
-      if (cancelled) return;
+      if (!isMountedRef.current) return;
       fetch(`/api/jobs/${jobId}`)
         .then(r => r.json() as Promise<{
           state?: string;
-          progress?: { stage?: string };
+          progress?: { stage?: string; message?: string };
           shareToken?: string | null;
           error?: string | null;
         }>)
         .then(status => {
-          if (cancelled) return;
+          if (!isMountedRef.current) return;
+          if (status.progress?.message) {
+            setStatusMessage(status.progress.message);
+          }
           if (status.progress?.stage && status.progress.stage in stageToIndex) {
             const idx = stageToIndex[status.progress.stage];
             setCurrentStep(idx);
             setCompleted(new Set(Array.from({ length: idx }, (_, i) => i)));
           }
           if (status.state === "completed") {
+            activeJobRef.current = null;
             setCompleted(new Set([0, 1, 2, 3, 4]));
             setCurrentStep(STEPS.length);
             setTimeout(() => {
               router.push(`/report/${status.shareToken || shareToken}`);
-            }, 400);
+            }, 300);
             return;
           }
           if (status.state === "failed" || status.state === "cancelled") {
+            activeJobRef.current = null;
             setError(status.error || "Audit failed. Please try again.");
             return;
           }
           pollTimer = setTimeout(() => pollJob(jobId, shareToken), 1500);
         })
         .catch(() => {
-          if (!cancelled) {
+          if (isMountedRef.current) {
             pollTimer = setTimeout(() => pollJob(jobId, shareToken), 2500);
           }
         });
     };
 
-    fetch("/api/audit?async=true", {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ url, async: true, pageLimit: pagesParam }),
-    })
-      .then(async res => {
-        const data = await res.json() as AuditResponse & {
-          jobId?: string;
-          status?: string;
-          error?: string;
-        };
-        if (data.error) throw new Error(data.error);
-        if (res.status === 202 && data.jobId && data.shareToken) {
-          pollJob(data.jobId, data.shareToken);
-          return;
-        }
-        // Sync fallback completed immediately
-        setCompleted(new Set([0, 1, 2, 3, 4]));
-        setCurrentStep(STEPS.length);
-        setTimeout(() => {
-          router.push(`/report/${data.shareToken}`);
-        }, 600);
+    // Support Re-audit direct links (/scan?job=...&token=...) and Strict-Mode remounts
+    if (!activeJobRef.current && initialJobId && initialToken) {
+      activeJobRef.current = { jobId: initialJobId, shareToken: initialToken };
+      hasFetched.current = true;
+    }
+
+    // If Strict Mode re-mounted while a job is already queued, resume polling
+    if (activeJobRef.current) {
+      pollJob(activeJobRef.current.jobId, activeJobRef.current.shareToken);
+    } else if (!hasFetched.current) {
+      hasFetched.current = true;
+      fetch("/api/audit?async=true", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ url, async: true, pageLimit: pagesParam }),
       })
-      .catch(err => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-        }
-      });
+        .then(async res => {
+          const data = await res.json() as AuditResponse & {
+            jobId?: string;
+            status?: string;
+            error?: string;
+          };
+          if (data.error) throw new Error(data.error);
+          if (res.status === 202 && data.jobId && data.shareToken) {
+            activeJobRef.current = { jobId: data.jobId, shareToken: data.shareToken };
+            pollJob(data.jobId, data.shareToken);
+            return;
+          }
+          // Sync / cooldown response completed immediately
+          if (!isMountedRef.current) return;
+          setCompleted(new Set([0, 1, 2, 3, 4]));
+          setCurrentStep(STEPS.length);
+          setTimeout(() => {
+            router.push(`/report/${data.shareToken}`);
+          }, 400);
+        })
+        .catch(err => {
+          if (isMountedRef.current) {
+            setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+          }
+        });
+    }
 
     return () => {
-      cancelled = true;
+      isMountedRef.current = false;
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [url, pagesParam, router]);
+  }, [url, pagesParam, initialJobId, initialToken, router]);
 
   if (error) {
     return (
@@ -185,7 +208,7 @@ function ScanContent() {
             Analysing <span className="text-brand-600">{domain}</span>
           </h1>
           <p className="text-surface-500 text-sm">
-            Reading your site the way a potential customer does{dots}
+            {statusMessage || `Reading your site the way a potential customer does${dots}`}
           </p>
         </div>
 
