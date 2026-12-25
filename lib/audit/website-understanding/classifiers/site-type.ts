@@ -35,10 +35,10 @@ export function classifySiteType(features: ExtractedFeatures): ClassificationRes
   // Sort by confidence descending
   candidates.sort((a, b) => b.confidence - a.confidence);
 
-  // If nothing matched confidently, fall back to "unknown"
-  const primary = candidates[0]?.confidence > 0
+  // Abstain cleanly when evidence is weak (< 0.4) instead of forcing a wrong guess
+  const primary = candidates[0]?.confidence >= 0.4
     ? candidates[0]
-    : { type: "unknown" as WebsiteType, confidence: 0, matchedSignals: [], missingSignals: ["no_matching_rules"] };
+    : { type: "unknown" as WebsiteType, confidence: 0, matchedSignals: [], missingSignals: ["low_confidence_abstain"] };
 
   const alternatives = candidates
     .filter(c => c !== primary && c.confidence > 0)

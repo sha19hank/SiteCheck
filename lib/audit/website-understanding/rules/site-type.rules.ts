@@ -74,14 +74,15 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
     {
       id: "ecom_pricing_no_login",
       name: "Pricing without Auth Flow",
-      description: "E-commerce has pricing but typically no login/signup on the homepage.",
+      description: "E-commerce combines pricing with store/cart cues rather than SaaS auth flows.",
       evaluate: (f) => {
         const matched: string[] = [];
         const missing: string[] = [];
         if (f.hasPricing) matched.push("pricing_detected"); else missing.push("pricing_detected");
         if (!f.loginDetected && !f.signupDetected) matched.push("no_auth_flow"); else missing.push("auth_flow_absent");
-        const matches = matched.length >= 2;
-        return { matches, matchedSignals: matched, missingSignals: missing, confidence: matches ? matched.length * 0.1 : 0 };
+        const hasStoreSignal = f.cartDetected || f.scraperPageType === "ecommerce";
+        const matches = matched.length >= 2 && hasStoreSignal;
+        return { matches, matchedSignals: matches ? matched : [], missingSignals: missing, confidence: matches ? matched.length * 0.1 : 0 };
       }
     },
     {
@@ -184,7 +185,9 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
         if (f.bookingDetected) matched.push("booking_detected");
         if (f.hasContactForm) matched.push("contact_form");
         if (f.scraperPageType === "local_business") matched.push("scraper_local"); else missing.push("scraper_local");
-        return { matches: matched.length >= 2, matchedSignals: matched, missingSignals: missing, confidence: matched.length * 0.15 };
+        const hasLocalAnchor = f.hasPhone || f.hasAddress || f.bookingDetected;
+        const matches = hasLocalAnchor && matched.length >= 2;
+        return { matches, matchedSignals: matches ? matched : [], missingSignals: missing, confidence: matches ? matched.length * 0.15 : 0 };
       }
     }
   ],
@@ -207,7 +210,7 @@ export const siteTypeRules: Record<string, DeterministicRule[]> = {
           matches,
           matchedSignals: matched,
           missingSignals: missing,
-          confidence: matches ? Math.min(matched.length * 0.16, 0.55) : 0,
+          confidence: matches ? Math.min(0.15 + matched.length * 0.15, 0.6) : 0,
         };
       }
     }

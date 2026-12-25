@@ -3,22 +3,26 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import type { ExtractedFeatures, ConversionProfile, Evidence } from "../types";
-import { createEvidence, computeConfidence } from "../utils/evidence";
+import { createEvidence, computeConfidence } from "../utils/evidence.ts";
 
-const STRONG_ACTION_RE = /\b(get started|start now|start free|sign up|signup|try free|try now|book now|book ticket|buy ticket|browse events|explore events|host an event|contact sales|book a demo|request a demo|shop now|add to cart|create account|join free)\b/i;
+const STRONG_ACTION_RE = /\b(get started|start now|start free|start building|start writing|start a |sign up|signup|try free|try now|book now|book ticket|buy ticket|browse events|explore events|host an event|contact sales|book a demo|request a demo|shop now|add to cart|create account|join free|open app|launch app|read the docs|get access)\b/i;
 const WEAK_UTILITY_RE = /\b(send message|submit|request an invite|close|cancel|dismiss|accept|cookie|learn more|read more|see more|view all|back|next|prev|ok)\b/i;
 
 export function selectPrimaryCta(ctaTexts: string[]): string | null {
-  if (ctaTexts.length === 0) return null;
-  let best = ctaTexts[0];
+  const candidates = ctaTexts
+    .map(t => t.trim())
+    .filter(raw => raw.length >= 3 && raw.length <= 36 && /[a-z]{2,}/i.test(raw));
+  if (candidates.length === 0) return null;
+
+  let best = candidates[0];
   let bestScore = -999;
 
-  for (let i = 0; i < ctaTexts.length; i++) {
-    const raw = ctaTexts[i].trim();
-    if (!raw || raw.length > 36) continue;
+  for (let i = 0; i < candidates.length; i++) {
+    const raw = candidates[i];
     let score = Math.max(0, 6 - i); // modest DOM-order tie-breaker (hero usually earlier)
     if (STRONG_ACTION_RE.test(raw)) score += 20;
     if (WEAK_UTILITY_RE.test(raw)) score -= 18;
+    if (/^the\s+/i.test(raw) && !/\b(app|demo|docs|trial)\b/i.test(raw)) score -= 6;
     if (raw.length <= 20) score += 2;
     if (score > bestScore) {
       bestScore = score;

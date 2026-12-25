@@ -40,14 +40,28 @@ export const SECURITY_EXPOSURE_RULES: CheckDefinition[] = [
           measuredValue: 0,
         };
       }
-      const summary = hits.map(h => `${h.kind} (${h.redactedPreview})`).join(", ");
+      const highHits = hits.filter(h => h.confidence === "high");
+      const mediumHits = hits.filter(h => h.confidence !== "high");
+      if (highHits.length === 0 && mediumHits.length > 0) {
+        const summary = mediumHits.map(h => `${h.kind} (${h.redactedPreview})`).join(", ");
+        return {
+          status: "warn",
+          levelOverride: "notice",
+          observation: `Found ${mediumHits.length} public client API key signature(s) (redacted): ${summary}. These keys are often public by design — verify HTTP referrer & API restrictions are enabled in your cloud console.`,
+          measuredValue: mediumHits.length,
+          affectedUrls: Array.from(new Set(mediumHits.map(h => h.sourceUrl))),
+          promptDetails: mediumHits.slice(0, 6).map(h => `${h.kind}: ${h.redactedPreview} in ${h.sourceUrl} (verify referrer restrictions)`),
+          evidenceIds: mediumHits.map(h => `exposure.${h.kind}`),
+        };
+      }
+      const summary = highHits.map(h => `${h.kind} (${h.redactedPreview})`).join(", ");
       return {
         status: "fail",
-        observation: `Detected ${hits.length} potential exposed secret pattern(s) (redacted): ${summary}.`,
-        measuredValue: hits.length,
-        affectedUrls: Array.from(new Set(hits.map(h => h.sourceUrl))),
-        promptDetails: hits.slice(0, 6).map(h => `${h.kind}: ${h.redactedPreview} in ${h.sourceUrl}`),
-        evidenceIds: hits.map(h => `exposure.${h.kind}`),
+        observation: `Detected ${highHits.length} potential exposed secret pattern(s) (redacted): ${summary}.`,
+        measuredValue: highHits.length,
+        affectedUrls: Array.from(new Set(highHits.map(h => h.sourceUrl))),
+        promptDetails: highHits.slice(0, 6).map(h => `${h.kind}: ${h.redactedPreview} in ${h.sourceUrl}`),
+        evidenceIds: highHits.map(h => `exposure.${h.kind}`),
       };
     },
   },

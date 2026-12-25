@@ -1,0 +1,306 @@
+[
+  {
+    "url": "https://tally.so",
+    "domain": "tally.so",
+    "brand": "Tally",
+    "type": "saas",
+    "confidence": 0.6,
+    "purpose": "Direct Sales",
+    "audience": "Teams, founders, and businesses",
+    "cta": "Sign up",
+    "stack": "Next.js",
+    "pages": "5/87",
+    "health": 92,
+    "exp": 95,
+    "trust": 92,
+    "clarity": 100,
+    "conv": 88,
+    "errors": 0,
+    "warnings": 5,
+    "exposure": 2,
+    "passed": 53,
+    "unknown": 1,
+    "jsShell": false,
+    "rawWords": 1581,
+    "h1": "The simplest way to create forms",
+    "ttfb": "Final-hop TTFB measured at 587 ms.",
+    "exposureObs": "Found 1 public client API key signature(s) (redacted): google_api_key (AIza****). These keys are often public by design — verify HTTP referrer & API restrictions are enabled in your cloud console.",
+    "consoleObs": "0 console errors recorded by Lighthouse.",
+    "psiMobPerf": 78,
+    "psiOpps": [
+      "Reduce unused JavaScript (Est savings of 403 KiB)"
+    ],
+    "crux": "LCP 1899ms / INP 212ms / CLS 0",
+    "expProfile": "SaaS / Web App Landing Page",
+    "rootCauses": [],
+    "top3": [
+      {
+        "ruleId": "psi.mobile_lcp",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Mobile Largest Contentful Paint (LCP)",
+        "obs": "Mobile LCP: 4.08s (target <= 2.5s)."
+      },
+      {
+        "ruleId": "onpage.title_length",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Title length fits search snippets",
+        "obs": "Title length is 71 characters (recommended 15–65)."
+      },
+      {
+        "ruleId": "perf.html_size",
+        "level": "warning",
+        "domain": "technical",
+        "title": "HTML payload size",
+        "obs": "HTML document is 310 KB (recommended <= 250 KB)."
+      }
+    ],
+    "samplePrompt": "Improve mobile LCP to <= 2.5s by preloading the hero element, using optimized image formats, and deferring non-critical JS/CSS.\n\nSiteCheck measured evidence:\n- Observed: Mobile LCP: 4.08s (target <= 2.5s).\n- Measured value: 4.08 (target: <= 2.5s)\n- Affected UR",
+    "pdfPath": "C:\\Users\\KIIT0001\\Documents\\Projects\\sitecheck-v1\\sitecheck\\docs\\benchmarks\\indie-samples\\tally-so.pdf"
+  },
+  {
+    "url": "https://buttondown.com",
+    "domain": "buttondown.com",
+    "brand": "Buttondown",
+    "type": "creator",
+    "confidence": 0.6,
+    "purpose": "Lead Generation",
+    "audience": "Readers, viewers, and subscribers",
+    "cta": "Send us a message",
+    "stack": "Next.js",
+    "pages": "5/49",
+    "health": 97,
+    "exp": 93,
+    "trust": 100,
+    "clarity": 100,
+    "conv": 88,
+    "errors": 0,
+    "warnings": 2,
+    "exposure": 5,
+    "passed": 54,
+    "unknown": 1,
+    "jsShell": false,
+    "rawWords": 731,
+    "h1": "Why is running a newsletter so hard?",
+    "ttfb": "Final-hop TTFB measured at 646 ms.",
+    "exposureObs": "Scanned HTML and 5 same-site JS bundle(s); 1 third-party script(s) skipped; no known secret patterns detected.",
+    "consoleObs": "0 console errors recorded by Lighthouse.",
+    "psiMobPerf": 89,
+    "psiOpps": [
+      "Reduce unused JavaScript (Est savings of 102 KiB)",
+      "Reduce unused CSS (Est savings of 18 KiB)"
+    ],
+    "crux": "LCP 1578ms / INP 87ms / CLS 0",
+    "expProfile": "Creator / Media Brand",
+    "rootCauses": [],
+    "top3": [
+      {
+        "ruleId": "sec.cookie_flags",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Cookie security flags (Secure, HttpOnly, SameSite)",
+        "obs": "Cookie flag issue(s): marketing-visitor-id: missing Secure flag; marketing-visitor-id: missing HttpOnly flag; initial_path: missing Secure f"
+      },
+      {
+        "ruleId": "psi.mobile_lcp",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Mobile Largest Contentful Paint (LCP)",
+        "obs": "Mobile LCP: 3.751s (target <= 2.5s)."
+      },
+      {
+        "ruleId": "sec.csp",
+        "level": "notice",
+        "domain": "technical",
+        "title": "Content-Security-Policy (CSP) header",
+        "obs": "No Content-Security-Policy header found."
+      }
+    ],
+    "samplePrompt": "Review all Set-Cookie calls in my backend/auth handlers and add `Secure`, `HttpOnly`, and `SameSite=Lax` flags where appropriate.\n\nSiteCheck measured evidence:\n- Observed: Cookie flag issue(s): marketing-visitor-id: missing Secure flag; marketing-visitor-id: m",
+    "pdfPath": "C:\\Users\\KIIT0001\\Documents\\Projects\\sitecheck-v1\\sitecheck\\docs\\benchmarks\\indie-samples\\buttondown-com.pdf"
+  },
+  {
+    "url": "https://astro.build",
+    "domain": "astro.build",
+    "brand": "Astro",
+    "type": "unknown",
+    "confidence": 0,
+    "purpose": "Audience Building",
+    "audience": "General Audience",
+    "cta": "Read the docs",
+    "stack": "Astro",
+    "pages": "5/98",
+    "health": 95,
+    "exp": 95,
+    "trust": 100,
+    "clarity": 100,
+    "conv": 88,
+    "errors": 0,
+    "warnings": 4,
+    "exposure": 5,
+    "passed": 47,
+    "unknown": 2,
+    "jsShell": false,
+    "rawWords": 722,
+    "h1": "The web framework for content-driven websites",
+    "ttfb": "Final-hop TTFB measured at 194 ms.",
+    "exposureObs": "Scanned HTML and 5 same-site JS bundle(s); 1 third-party script(s) skipped; no known secret patterns detected.",
+    "consoleObs": "0 console errors recorded by Lighthouse.",
+    "psiMobPerf": 100,
+    "psiOpps": [
+      "Reduce unused CSS (Est savings of 10 KiB)"
+    ],
+    "crux": "LCP 1272ms / INP 84ms / CLS 0",
+    "expProfile": "General Website",
+    "rootCauses": [],
+    "top3": [
+      {
+        "ruleId": "onpage.title_length",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Title length fits search snippets",
+        "obs": "Title length is 5 characters (recommended 15–65)."
+      },
+      {
+        "ruleId": "perf.html_size",
+        "level": "warning",
+        "domain": "technical",
+        "title": "HTML payload size",
+        "obs": "HTML document is 311 KB (recommended <= 250 KB)."
+      },
+      {
+        "ruleId": "email.spf",
+        "level": "warning",
+        "domain": "technical",
+        "title": "DNS SPF record present",
+        "obs": "No SPF (v=spf1) TXT record found on domain."
+      }
+    ],
+    "samplePrompt": "Adjust this page's <title> tag so it is between 15 and 65 characters and clearly describes what the page offers.\n\nSiteCheck measured evidence:\n- Observed: Title length is 5 characters (recommended 15–65).\n- Measured value: 5 (target: 15–65 characters)\n- Affect",
+    "pdfPath": "C:\\Users\\KIIT0001\\Documents\\Projects\\sitecheck-v1\\sitecheck\\docs\\benchmarks\\indie-samples\\astro-build.pdf"
+  },
+  {
+    "url": "https://www.joshwcomeau.com",
+    "domain": "joshwcomeau.com",
+    "brand": "Josh W. Comeau",
+    "type": "unknown",
+    "confidence": 0,
+    "purpose": "Brand Awareness",
+    "audience": "General Audience",
+    "cta": "Contact",
+    "stack": "Next.js",
+    "pages": "5/39",
+    "health": 89,
+    "exp": 100,
+    "trust": 100,
+    "clarity": 100,
+    "conv": 100,
+    "errors": 1,
+    "warnings": 5,
+    "exposure": 5,
+    "passed": 44,
+    "unknown": 3,
+    "jsShell": false,
+    "rawWords": 877,
+    "h1": "Josh W Comeau homepage",
+    "ttfb": "Final-hop TTFB measured at 258 ms.",
+    "exposureObs": "Scanned HTML and 5 same-site JS bundle(s); no known secret patterns detected.",
+    "consoleObs": "0 console errors recorded by Lighthouse.",
+    "psiMobPerf": 91,
+    "psiOpps": [
+      "Reduce unused JavaScript (Est savings of 24 KiB)"
+    ],
+    "crux": "LCP 1671ms / INP 181ms / CLS 0",
+    "expProfile": "General Website",
+    "rootCauses": [],
+    "top3": [
+      {
+        "ruleId": "site.duplicate_titles",
+        "level": "error",
+        "domain": "technical",
+        "title": "Duplicate <title> tags across pages",
+        "obs": "2 canonical page(s) share duplicate <title> tags: \"Josh W. Comeau\" (2 pages)."
+      },
+      {
+        "ruleId": "sec.public_source_maps",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Public JavaScript source maps (.js.map) accessible",
+        "obs": "5 public source map file(s) responded with HTTP 2xx."
+      },
+      {
+        "ruleId": "crawl.sitemap_present",
+        "level": "warning",
+        "domain": "technical",
+        "title": "XML sitemap available",
+        "obs": "No valid XML sitemap found."
+      }
+    ],
+    "samplePrompt": "Review the listed URLs sharing identical <title> tags and give each route unique metadata summarizing its specific content.\n\nSiteCheck measured evidence:\n- Observed: 2 canonical page(s) share duplicate <title> tags: \"Josh W. Comeau\" (2 pages).\n- Measured value",
+    "pdfPath": "C:\\Users\\KIIT0001\\Documents\\Projects\\sitecheck-v1\\sitecheck\\docs\\benchmarks\\indie-samples\\www-joshwcomeau-com.pdf"
+  },
+  {
+    "url": "https://excalidraw.com",
+    "domain": "excalidraw.com",
+    "brand": "Excalidraw Whiteboard",
+    "type": "unknown",
+    "confidence": 0,
+    "purpose": "Brand Awareness",
+    "audience": "General Audience",
+    "cta": null,
+    "stack": "Vite / React SPA",
+    "pages": "1/1",
+    "health": 90,
+    "exp": 83,
+    "trust": 67,
+    "clarity": 86,
+    "conv": 100,
+    "errors": 1,
+    "warnings": 4,
+    "exposure": 3,
+    "passed": 51,
+    "unknown": 2,
+    "jsShell": true,
+    "rawWords": 56,
+    "h1": "Excalidraw",
+    "ttfb": "Final-hop TTFB measured at 200 ms.",
+    "exposureObs": "Scanned HTML and 2 same-site JS bundle(s); no known secret patterns detected.",
+    "consoleObs": "3 console error(s) recorded by Lighthouse: \"Permissions policy violation: unload is not allowed in this document.\".",
+    "psiMobPerf": 76,
+    "psiOpps": [
+      "Reduce unused JavaScript (Est savings of 432 KiB)",
+      "Reduce unused CSS (Est savings of 34 KiB)"
+    ],
+    "crux": "LCP 2456ms / INP 267ms / CLS 0",
+    "expProfile": "General Website",
+    "rootCauses": [
+      "Insufficient legitimacy & trust signals for first-time visitors"
+    ],
+    "top3": [
+      {
+        "ruleId": "onpage.thin_content",
+        "level": "error",
+        "domain": "technical",
+        "title": "Sufficient readable page content",
+        "obs": "Content only appears after JavaScript runs (raw HTML: 1 words, rendered page: 56 words) — some search and social crawlers see a blank page."
+      },
+      {
+        "ruleId": "psi.mobile_lcp",
+        "level": "warning",
+        "domain": "technical",
+        "title": "Mobile Largest Contentful Paint (LCP)",
+        "obs": "Mobile LCP: 6.408s (target <= 2.5s)."
+      },
+      {
+        "ruleId": "exp.privacy_legitimacy",
+        "level": "warning",
+        "domain": "experience",
+        "title": "Privacy Policy link visible",
+        "obs": "No Privacy Policy link detected in page HTML."
+      }
+    ],
+    "samplePrompt": "Review the initial HTML content for this page. If it's thin because of client-side rendering, move key marketing copy into server-rendered markup.\n\nSiteCheck measured evidence:\n- Observed: Content only appears after JavaScript runs (raw HTML: 1 words, rendered",
+    "pdfPath": "C:\\Users\\KIIT0001\\Documents\\Projects\\sitecheck-v1\\sitecheck\\docs\\benchmarks\\indie-samples\\excalidraw-com.pdf"
+  }
+]

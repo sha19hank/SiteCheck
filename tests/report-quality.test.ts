@@ -7,6 +7,7 @@ import { computeExperienceScores, mergeActionableFindings } from "../lib/audit/e
 import { evaluateTechnicalHealth, evaluateSiteWideChecks, mergeSiteWideFindings } from "../lib/audit/technical-health/index.ts";
 import { extractPageMetaSignals } from "../lib/audit/collectors/page-meta.ts";
 import { extractCrawledPage } from "../lib/audit/crawler/extractor.ts";
+import { selectPrimaryCta } from "../lib/audit/website-understanding/analyzers/conversion.ts";
 import type { SiteCollectorsBundle } from "../lib/audit/collectors/types.ts";
 
 describe("Sprint P5.4: report credibility, accuracy & proof", () => {
@@ -218,5 +219,38 @@ describe("Sprint P5.4: report credibility, accuracy & proof", () => {
     const merged = mergeSiteWideFindings(th, siteRes);
     assert.equal(merged.findings.some(f => f.ruleId === "onpage.canonical"), false);
     assert.equal(merged.findings.some(f => f.ruleId === "site.missing_canonicals"), true);
+  });
+
+  it("ignores single-letter toolbar buttons in CTA selection and separates public Google API keys from critical secrets", () => {
+    assert.equal(selectPrimaryCta(["R", "O", "T", "Export"]), "Export");
+    assert.equal(selectPrimaryCta(["The Newsletter Book", "Start a newsletter"]), "Start a newsletter");
+
+    const baseCollectors: SiteCollectorsBundle = {
+      headers: {
+        available: true, isHttps: true, statusCode: 200, finalUrl: "https://tally.so/",
+        hsts: "max-age=31536000", csp: null, xContentTypeOptions: "nosniff",
+        referrerPolicy: "strict-origin-when-cross-origin", xFrameOptions: "DENY",
+        contentEncoding: "br", cacheControl: "public, max-age=300",
+        accessControlAllowOrigin: null, accessControlAllowCredentials: null,
+        serverHeader: null, poweredByHeader: null, cookieIssues: [],
+        htmlSizeBytes: 5000, ttfbMs: 100, redirectCount: 0,
+      },
+      tls: { available: true, valid: true, issuer: "LE", validTo: "2027-06-01T00:00:00Z", daysUntilExpiry: 90, protocol: "TLSv1.3" },
+      dnsEmail: { available: true, hasSpf: true, spfRecord: "v=spf1 ~all", hasDmarc: true, dmarcRecord: "v=DMARC1; p=none;" },
+      robotsSitemap: { available: true, hasRobotsTxt: true, blocksRoot: false, blockedAiCrawlers: [], sitemapUrls: [], hasSitemapXml: true, sitemapUrlCount: 10, hasLlmsTxt: false },
+      exposure: {
+        available: true,
+        secretHits: [{ kind: "google_api_key", label: "Google API key", redactedPreview: "AIza****", sourceUrl: "https://tally.so/", confidence: "medium" }],
+        publicSourceMaps: [], mixedContentUrls: [], scriptsScanned: 2,
+      },
+      crux: { available: false, lcpMs: { p75: null, category: null }, inpMs: { p75: null, category: null }, cls: { p75: null, category: null }, formFactor: "PHONE" },
+      pageMeta: extractPageMetaSignals("<html><head><title>Tally</title></head><body><h1>Forms</h1></body></html>", "https://tally.so/"),
+    };
+
+    const res = evaluateTechnicalHealth({ url: "https://tally.so/", domain: "tally.so", collectors: baseCollectors });
+    const sec = res.findings.find(f => f.ruleId === "sec.exposed_secrets");
+    assert.equal(sec?.status, "warn");
+    assert.equal(sec?.level, "notice");
+    assert.ok(sec?.observation.includes("HTTP referrer"));
   });
 });
