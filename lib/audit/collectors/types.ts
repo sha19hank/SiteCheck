@@ -22,6 +22,10 @@ export interface SecurityHeadersResult {
   cookieIssues: string[];
   htmlSizeBytes: number;
   ttfbMs: number | null;
+  /** TTFB of the initial hop only (excluding follow-up redirect latency). */
+  initialHopTtfbMs?: number | null;
+  /** Original requested URL before any redirects. */
+  initialUrl?: string;
   redirectCount: number;
 }
 
@@ -111,6 +115,7 @@ export interface PageMetaSignals {
   h1Count: number;
   h2Count: number;
   h3Count: number;
+  h1Texts?: string[];
   title: string | null;
   metaDescription: string | null;
   hasViewport: boolean;
@@ -123,6 +128,8 @@ export interface PageMetaSignals {
   mixedContentUrls: string[];
 }
 
+import type { FrameworkInfo } from "../framework-detect.ts";
+
 export interface SiteCollectorsBundle {
   headers: SecurityHeadersResult;
   tls: TlsCertResult;
@@ -131,4 +138,5 @@ export interface SiteCollectorsBundle {
   exposure: ExposureScanResult;
   crux: CruxResult;
   pageMeta: PageMetaSignals | null;
+  framework?: FrameworkInfo;
 }

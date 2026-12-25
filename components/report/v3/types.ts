@@ -46,6 +46,7 @@ export interface V3TechnicalHealth {
     exposureIssues: number;
   };
   byCategory: Record<string, { passed: number; warn: number; fail: number; unknown: number }>;
+  framework?: { id: string; label: string };
   findings: V3Finding[];
   topQuickWins?: FreeQuickWinPreview[];
 }

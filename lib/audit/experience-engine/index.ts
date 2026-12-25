@@ -11,6 +11,12 @@ export * from "./types.ts";
 export { getKnowledgeProfile, KNOWLEDGE_PROFILES } from "./profiles.ts";
 export { EXPERIENCE_RULES } from "./rules.ts";
 export { detectRootCauses } from "./root-causes.ts";
+export {
+  computeExperienceScores,
+  experienceFindingToUnifiedFinding,
+  mergeActionableFindings,
+} from "./scores.ts";
+export type { ExperiencePillarScores } from "./scores.ts";
 
 export const EXPERIENCE_ENGINE_VERSION = "1.0.0";
 

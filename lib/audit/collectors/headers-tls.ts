@@ -42,7 +42,8 @@ export async function collectHeaders(url: string): Promise<{
       maxRedirects: 5,
       maxBytes: 2 * 1024 * 1024,
     });
-    const ttfbMs = Math.round(performance.now() - start);
+    const totalMs = Math.round(performance.now() - start);
+    const ttfbMs = typeof res.finalHopTtfbMs === "number" ? res.finalHopTtfbMs : totalMs;
     const isHttps = res.finalUrl.startsWith("https://");
 
     const getSetCookies = (): string[] => {
@@ -72,6 +73,8 @@ export async function collectHeaders(url: string): Promise<{
         cookieIssues: inspectCookieFlags(getSetCookies(), isHttps),
         htmlSizeBytes: Buffer.byteLength(res.body, "utf8"),
         ttfbMs,
+        initialHopTtfbMs: res.redirectCount > 0 ? totalMs : ttfbMs,
+        initialUrl: url,
         redirectCount: res.redirectCount,
       },
       htmlBody: res.body,

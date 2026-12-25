@@ -90,8 +90,8 @@ const OUT_DIR = path.join(ROOT, "docs/benchmarks/pdfs");
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const targets = [
-  { url: "https://stripe.com", file: "stripe-com-latest.pdf", pageLimit: 5 },
-  { url: "https://karyakram-web.onrender.com", file: "karyakram-latest.pdf", pageLimit: 5 },
+  { url: "https://stripe.com", file: "stripe-com-p54.pdf", pageLimit: 25 },
+  { url: "https://karyakram-web.onrender.com", file: "karyakram-p54.pdf", pageLimit: 5 },
 ];
 
 for (const t of targets) {
@@ -117,7 +117,10 @@ for (const t of targets) {
     pagesCrawled = crawlRes.pagesCrawled;
     pagesDiscovered = crawlRes.pagesDiscovered;
     if (crawlRes.pages.length > 0 && th) {
-      const siteWide = evaluateSiteWideChecks(crawlRes.pages);
+      const siteWide = evaluateSiteWideChecks(crawlRes.pages, {
+        totalDiscovered: crawlRes.pagesDiscovered,
+        framework: th.framework ?? null,
+      });
       th = mergeSiteWideFindings(th, siteWide);
       pages = crawlRes.pages.map(p => ({
         url: p.url,
@@ -181,8 +184,12 @@ for (const t of targets) {
   fs.writeFileSync(outPath, pdfBuf);
   console.log(`SAVED: ${outPath} (${Math.round(pdfBuf.length / 1024)} KB)`);
   console.log(
-    `SUMMARY: health=${th.siteHealthScore.score} | pages=${pagesCrawled}/${pagesDiscovered} | type=${wu?.websiteType} (${wu?.confidence}) | brand=${wu?.siteIdentity?.brandName} | cta="${wu?.conversion?.primaryCTA}" | audience="${wu?.targetAudience}" | expProfile="${wu?.experienceReport?.profile?.label}" | rootCauses=${wu?.experienceReport?.rootCauses?.length}`
+    `SUMMARY: health=${th.siteHealthScore.score} | exp=${record.scores?.overall} (trust=${record.scores?.trust?.score}, clarity=${record.scores?.clarity?.score}, conv=${record.scores?.conversion?.score}) | stack=${th.framework?.label || "Web App"} | pages=${pagesCrawled}/${pagesDiscovered} | type=${wu?.websiteType} (${wu?.confidence}) | brand=${wu?.siteIdentity?.brandName}`
   );
+  console.log(`TTFB: ${th.findings.find(f => f.ruleId === "perf.ttfb")?.observation}`);
+  console.log(`CONSOLE: ${th.findings.find(f => f.ruleId === "psi.console_errors")?.observation}`);
+  console.log(`THIN: ${th.findings.find(f => f.ruleId === "onpage.thin_content")?.observation}`);
+  console.log(`SPF: ${th.findings.find(f => f.ruleId === "email.spf")?.status} (${th.findings.find(f => f.ruleId === "email.spf")?.observation})`);
   const secretsF = th.findings.find(f => f.ruleId === "sec.exposed_secrets");
   const oppCount = record.psiRich?.mobile?.topOpportunities?.length ?? 0;
   console.log(`EXPOSURE: ${secretsF?.observation}`);

@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { cn, formatDate } from "@/lib/utils";
 import type { PartialReport } from "@/types";
-import type { V3TechnicalHealth, V3PsiRich, V3UnderstandingSummary, V3ScanScope } from "./types";
+import type { V3TechnicalHealth, V3PsiRich, V3UnderstandingSummary, V3ScanScope, V3ExperienceReport } from "./types";
+import { mergeActionableFindings } from "@/lib/audit/experience-engine/scores";
 
 function scoreTone(score: number | null | undefined): string {
   if (score === null || score === undefined) return "text-slate-400 border-slate-200 bg-slate-50";
@@ -22,17 +24,20 @@ export function HealthSnapshotSection({
   technicalHealth,
   psiRich,
   scanScope,
+  experienceReport = null,
 }: {
   report: PartialReport;
   technicalHealth: V3TechnicalHealth;
   psiRich: V3PsiRich | null;
   scanScope: V3ScanScope | null;
+  experienceReport?: V3ExperienceReport | null;
 }) {
   const health = technicalHealth.siteHealthScore;
   const counts = technicalHealth.counts;
   const mob = psiRich?.mobile;
   const pagesCrawled = scanScope?.pagesCrawled ?? 1;
   const pagesDiscovered = Math.max(pagesCrawled, scanScope?.pagesDiscovered ?? 1);
+  const expOverall = Math.round(report.scores.overall);
 
   return (
     <section id="section-health-snapshot" className="scroll-mt-28 card p-6 sm:p-8 space-y-6">
@@ -52,18 +57,29 @@ export function HealthSnapshotSection({
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             {health.score === null
-              ? "Fewer than 50% of weighted checks could be evaluated for this scan, so no overall health score is shown."
-              : `Measured deterministically across ${Math.round(health.coverageRatio * 100)}% of weighted technical and passive exposure checks (rules v${technicalHealth.ruleVersion}).`}
+              ? "Fewer than 50% of applicable checks could be evaluated for this scan, so no overall health score is shown."
+              : `Measured deterministically across ${Math.round(health.coverageRatio * 100)}% of applicable technical and passive exposure checks (rules v${technicalHealth.ruleVersion}).`}{" "}
+            <Link href="/methodology" className="text-brand-700 hover:underline underline-offset-2 font-medium">
+              How scoring works →
+            </Link>
           </p>
         </div>
 
-        <div className={cn("shrink-0 w-28 h-28 rounded-2xl border-2 flex flex-col items-center justify-center", scoreTone(health.score))}>
-          <span className="text-3xl font-bold leading-none">
-            {health.score === null ? "—" : health.score}
-          </span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider mt-1 opacity-80">
-            Site Health
-          </span>
+        <div className="flex items-center gap-3 shrink-0">
+          <div className={cn("w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-2 flex flex-col items-center justify-center", scoreTone(health.score))}>
+            <span className="text-3xl font-bold leading-none">
+              {health.score === null ? "—" : health.score}
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider mt-1 opacity-80">
+              Site Health
+            </span>
+          </div>
+          <div className={cn("w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-2 flex flex-col items-center justify-center", scoreTone(expOverall))}>
+            <span className="text-3xl font-bold leading-none">{expOverall}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider mt-1 opacity-80">
+              Experience
+            </span>
+          </div>
         </div>
       </div>
 
@@ -130,7 +146,12 @@ export function HealthSnapshotSection({
 
       {report.scrapeDiagnostics?.isJsShell && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-          <strong>Client-rendered SPA detected:</strong> Initial raw HTML contained very little readable copy. Scores and speed reflect the lightweight shell; SSR/SSG is recommended for SEO and first-load reliability.
+          <strong>Client-rendered app detected:</strong> Your main content only appears after JavaScript runs, so some search and social crawlers see a blank page. Headings and Experience checks use the rendered page.
+        </div>
+      )}
+      {experienceReport?.rootCauses && experienceReport.rootCauses.length > 0 && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3 text-xs text-rose-900">
+          <strong>Top Experience Gap:</strong> {experienceReport.rootCauses[0].title}
         </div>
       )}
     </section>
@@ -267,24 +288,27 @@ export function Website60sSection({
 
 export function TopQuickWinsSection({
   technicalHealth,
+  experienceReport = null,
+  url = "",
   isPaid,
   onUnlock,
 }: {
   technicalHealth: V3TechnicalHealth;
+  experienceReport?: V3ExperienceReport | null;
+  url?: string;
   isPaid: boolean;
   onUnlock: () => void;
 }) {
-  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
-  const statusRank: Record<string, number> = { fail: 2, warn: 1 };
+  const unifiedActionable = isPaid
+    ? mergeActionableFindings(
+        technicalHealth.findings as never,
+        experienceReport,
+        url,
+        technicalHealth.framework as never
+      )
+    : [];
   const previews = isPaid
-    ? technicalHealth.findings
-        .filter(f => f.status === "fail" || f.status === "warn")
-        .slice()
-        .sort((a, b) => {
-          const ld = (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0);
-          if (ld !== 0) return ld;
-          return (statusRank[b.status] ?? 0) - (statusRank[a.status] ?? 0);
-        })
+    ? unifiedActionable
         .slice(0, 3)
         .map(f => ({
           id: f.id,

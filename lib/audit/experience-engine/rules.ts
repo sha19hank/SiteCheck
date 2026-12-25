@@ -120,8 +120,11 @@ export const EXPERIENCE_RULES: ExpRule[] = [
       if (i.navLinks.length === 0) {
         return { status: "warn", observation: "No top-level navigation links detected." };
       }
-      if (i.navLinks.length > max + 2) {
-        return { status: "warn", observation: `Navigation contains ${i.navLinks.length} links (crowded; ideal ${min}–${max}).` };
+      if (i.navLinks.length > max) {
+        return { status: "warn", observation: `Navigation contains ${i.navLinks.length} links (crowded; ideal ${min}–${max} for ${p.label}).` };
+      }
+      if (i.navLinks.length < min) {
+        return { status: "pass", observation: `Compact top navigation with ${i.navLinks.length} link(s) (typical range ${min}–${max} for ${p.label}).` };
       }
       return { status: "pass", observation: `Top navigation has ${i.navLinks.length} link(s) (ideal ${min}–${max} for ${p.label}).` };
     },

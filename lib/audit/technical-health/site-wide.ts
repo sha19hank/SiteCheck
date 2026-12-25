@@ -9,7 +9,15 @@
 import type { CrawledPageRecord } from "../crawler/types.ts";
 import { CHECK_RULE_VERSION } from "./types.ts";
 import { enrichFixPrompt } from "./prompt-enricher.ts";
+import { adaptTextForFramework, type FrameworkInfo } from "../framework-detect.ts";
 import type { CheckCategory, CheckLevel, Finding, FindingStatus } from "./types.ts";
+
+export interface SiteWideCheckOptions {
+  /** Total URLs discovered by the crawler (used to skip incomplete inbound checks on partial crawls). */
+  totalDiscovered?: number;
+  /** Detected frontend framework for tailoring fix/fixPrompt wording. */
+  framework?: FrameworkInfo | null;
+}
 
 export interface PageExplorerRow {
   url: string;
@@ -168,8 +176,14 @@ function deduplicateCanonicalPages(okPages: CrawledPageRecord[]): CrawledPageRec
   return unique;
 }
 
-export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
+export function evaluateSiteWideChecks(
+  pages: CrawledPageRecord[],
+  options: SiteWideCheckOptions = {}
+): Finding[] {
   if (pages.length === 0) return [];
+  const framework = options.framework ?? null;
+  const totalDiscovered = Math.max(pages.length, options.totalDiscovered ?? pages.length);
+  const isPartialCrawl = totalDiscovered > pages.length;
 
   const totalPages = pages.length;
   const okPages = pages.filter(p => p.status !== null && p.status >= 200 && p.status < 300);
@@ -269,9 +283,19 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
 
   // 4. Internal links pointing through a redirect
   const redirectedSet = new Set(pages.filter(p => p.redirectCount >= 1).map(p => p.url));
-  const pagesLinkingRedirects = okPages
-    .filter(p => p.internalLinks.some(target => redirectedSet.has(target)))
-    .map(p => p.url);
+  const redirectTargetMap = new Map(pages.filter(p => p.redirectCount >= 1).map(p => [p.url, p.finalUrl]));
+  const pagesLinkingRedirects: string[] = [];
+  const redirectLinkDetails: string[] = [];
+  for (const p of okPages) {
+    const hits = p.internalLinks.filter(target => redirectedSet.has(target));
+    if (hits.length > 0) {
+      pagesLinkingRedirects.push(p.url);
+      if (redirectLinkDetails.length < 5) {
+        const dest = redirectTargetMap.get(hits[0]) ?? "final URL";
+        redirectLinkDetails.push(`${p.url} -> ${hits[0]} (redirects to ${dest})`);
+      }
+    }
+  }
   findings.push(
     makeSiteFinding(
       {
@@ -288,10 +312,11 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
       pagesLinkingRedirects.length === 0 ? "pass" : "warn",
       pagesLinkingRedirects.length === 0
         ? "No internal links hit redirecting URLs."
-        : `${pagesLinkingRedirects.length} page(s) link to URLs that redirect.`,
+        : `${pagesLinkingRedirects.length} page(s) link to URLs that redirect${redirectLinkDetails[0] ? ` (e.g., ${redirectLinkDetails[0]})` : ""}.`,
       pagesLinkingRedirects.length,
       pagesLinkingRedirects,
-      okPages.length
+      okPages.length,
+      redirectLinkDetails
     )
   );
 
@@ -425,10 +450,30 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
     )
   );
 
-  // 9. Single inbound link (weakly linked notice)
-  const singleInboundUrls = okPages
-    .filter(p => p.source !== "seed" && p.depth > 0 && (inbound.get(p.url)?.size ?? 0) === 1)
-    .map(p => p.url);
+  // 9. Single inbound link (canonicalized, skipped on partial crawls so counts aren't misleading!)
+  const canonicalByUrl = new Map<string, string>();
+  for (const p of pages) {
+    canonicalByUrl.set(p.url, (p.finalUrl || p.url).replace(/\/+$/, ""));
+  }
+  const canonicalInbound = new Map<string, Set<string>>();
+  for (const p of okPages) {
+    const srcCanon = canonicalByUrl.get(p.url) ?? p.url.replace(/\/+$/, "");
+    for (const target of p.internalLinks) {
+      const dstCanon = canonicalByUrl.get(target) ?? target.replace(/\/+$/, "");
+      if (srcCanon === dstCanon) continue;
+      let set = canonicalInbound.get(dstCanon);
+      if (!set) { set = new Set(); canonicalInbound.set(dstCanon, set); }
+      set.add(srcCanon);
+    }
+  }
+  const singleInboundUrls = isPartialCrawl
+    ? []
+    : okPages
+        .filter(p => {
+          const c = canonicalByUrl.get(p.url) ?? p.url.replace(/\/+$/, "");
+          return p.source !== "seed" && p.depth > 0 && (canonicalInbound.get(c)?.size ?? 0) === 1;
+        })
+        .map(p => p.url);
   findings.push(
     makeSiteFinding(
       {
@@ -442,13 +487,15 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         fixPrompt: "Review the listed single-link pages and add helpful contextual internal links from related pages or footer navigation where relevant.",
         howToVerify: "Re-crawl and verify key pages have multiple inbound paths.",
       },
-      singleInboundUrls.length === 0 ? "pass" : "warn",
-      singleInboundUrls.length === 0
+      isPartialCrawl ? "unknown" : (singleInboundUrls.length === 0 ? "pass" : "warn"),
+      isPartialCrawl
+        ? `Skipped on partial crawl (${pages.length} of ${totalDiscovered} discovered pages) — inbound link counts require a complete crawl.`
+        : singleInboundUrls.length === 0
         ? "All non-seed pages have multiple inbound links."
         : `${singleInboundUrls.length} page(s) are linked from only 1 other crawled page.`,
-      singleInboundUrls.length,
+      isPartialCrawl ? null : singleInboundUrls.length,
       singleInboundUrls,
-      okPages.length
+      isPartialCrawl ? 0 : okPages.length
     )
   );
 
@@ -489,7 +536,10 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         threshold: "Self-referencing canonical on all 2xx pages",
         whyItMatters: "Missing canonicals increase the risk of duplicate query-parameter URLs being indexed separately.",
         fix: "Emit a canonical URL tag on every public page.",
-        fixPrompt: "Add self-referencing canonical metadata (`alternates.canonical` in Next.js) to all public pages missing a canonical tag.",
+        fixPrompt: adaptTextForFramework(
+          "Add self-referencing canonical metadata (`alternates.canonical` in Next.js) to all public pages missing a canonical tag.",
+          framework
+        ),
         howToVerify: "Re-crawl and confirm all 2xx pages output a canonical link.",
       },
       missingCanonUrls.length === 0 ? "pass" : "warn",
@@ -502,12 +552,12 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
     )
   );
 
-  // 12. Broken canonical targets
-  const brokenCanonUrls = okPages
+  // 12. Broken canonical targets (unknown when 0 pages declare a canonical!)
+  const pagesWithCanon = okPages.filter(p => Boolean(p.canonical));
+  const brokenCanonUrls = pagesWithCanon
     .filter(p => {
-      if (!p.canonical) return false;
       try {
-        const resolved = new URL(p.canonical, p.finalUrl).toString().replace(/\/$/, "");
+        const resolved = new URL(p.canonical!, p.finalUrl).toString().replace(/\/$/, "");
         for (const [k, targetPage] of pageByUrl.entries()) {
           if (k.replace(/\/$/, "") === resolved && (targetPage.status === null || targetPage.status >= 400)) {
             return true;
@@ -532,13 +582,15 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
         fixPrompt: "Fix the canonical URL metadata on the listed pages so each points to a valid HTTP 200 URL.",
         howToVerify: "Re-crawl and verify every canonical target returns HTTP 200.",
       },
-      brokenCanonUrls.length === 0 ? "pass" : "fail",
-      brokenCanonUrls.length === 0
+      pagesWithCanon.length === 0 ? "unknown" : (brokenCanonUrls.length === 0 ? "pass" : "fail"),
+      pagesWithCanon.length === 0
+        ? "Not applicable — no canonical tags declared on crawled pages to validate."
+        : brokenCanonUrls.length === 0
         ? "No broken canonical targets found among crawled pages."
         : `${brokenCanonUrls.length} page(s) declare a broken or malformed canonical URL.`,
-      brokenCanonUrls.length,
+      pagesWithCanon.length === 0 ? null : brokenCanonUrls.length,
       brokenCanonUrls,
-      okPages.length
+      pagesWithCanon.length
     )
   );
 
@@ -572,7 +624,12 @@ export function evaluateSiteWideChecks(pages: CrawledPageRecord[]): Finding[] {
   // 14. Empty anchor links (accessibility / internal linking)
   const emptyAnchorPages = okPages.filter(p => p.emptyAnchorCount > 0);
   const emptyAnchorUrls = emptyAnchorPages.map(p => p.url);
-  const emptyAnchorDetails = emptyAnchorPages.slice(0, 5).map(p => `${p.url} (${p.emptyAnchorCount} empty link(s))`);
+  const emptyAnchorDetails = emptyAnchorPages.slice(0, 5).map(p => {
+    const sampleStr = p.emptyAnchorSamples && p.emptyAnchorSamples.length > 0
+      ? ` — e.g. ${p.emptyAnchorSamples.slice(0, 2).join(", ")}`
+      : "";
+    return `${p.url} (${p.emptyAnchorCount} empty link(s)${sampleStr})`;
+  });
   findings.push(
     makeSiteFinding(
       {

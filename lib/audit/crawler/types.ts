@@ -92,6 +92,8 @@ export interface CrawledPageRecord {
   structuredDataCount: number;
   invalidStructuredDataCount: number;
   emptyAnchorCount: number;
+  /** Up to 3 sample empty link hrefs for developer proof (optional for compatibility). */
+  emptyAnchorSamples?: string[];
   mixedContentCount: number;
   /** Lightweight SHA-256 prefix hash of normalized body text for duplicate detection */
   contentFingerprint: string | null;

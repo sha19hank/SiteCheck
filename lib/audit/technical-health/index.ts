@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import { calculateSiteHealthScore, LEVEL_WEIGHTS } from "./score.ts";
 import { enrichFixPrompt } from "./prompt-enricher.ts";
+import { adaptTextForFramework } from "../framework-detect.ts";
 import { SECURITY_EXPOSURE_RULES } from "./rules/security-exposure.rules.ts";
 import { CRAWLABILITY_RULES } from "./rules/crawlability.rules.ts";
 import { ON_PAGE_RULES } from "./rules/on-page.rules.ts";
@@ -36,9 +37,14 @@ export function mergeSiteWideFindings(
   if (siteWideFindings.length === 0) return base;
 
   const existingIds = new Set(base.findings.map(f => f.ruleId));
+  const newSiteWide = siteWideFindings.filter(f => !existingIds.has(f.ruleId));
+  const siteMissingCanonActive = [...base.findings, ...newSiteWide].some(
+    f => f.ruleId === "site.missing_canonicals" && (f.status === "fail" || f.status === "warn")
+  );
+  // Deduplicate: don't list both single-page `onpage.canonical` AND site-wide `site.missing_canonicals`
   const merged = [
-    ...base.findings,
-    ...siteWideFindings.filter(f => !existingIds.has(f.ruleId)),
+    ...base.findings.filter(f => !(siteMissingCanonActive && f.ruleId === "onpage.canonical")),
+    ...newSiteWide,
   ];
 
   const counts = { errors: 0, warnings: 0, notices: 0, passed: 0, unknown: 0, exposureIssues: 0 };
@@ -81,11 +87,15 @@ export const CHECK_REGISTRY: CheckDefinition[] = [
 ];
 
 export function evaluateTechnicalHealth(ctx: TechnicalHealthContext): TechnicalHealthReport {
+  const framework = ctx.framework ?? ctx.collectors.framework ?? null;
   const findings: Finding[] = CHECK_REGISTRY.map((rule) => {
     const res = rule.evaluate(ctx);
+    const level = res.levelOverride ?? rule.level;
     const affectedUrls = res.affectedUrls ?? (res.status === "fail" || res.status === "warn" ? [ctx.url] : []);
     const pagesEvaluated = res.pagesEvaluated ?? (rule.scope === "page" ? (res.status === "unknown" ? 0 : 1) : 1);
     const pagesAffected = res.pagesAffected ?? (res.status === "fail" || res.status === "warn" ? 1 : 0);
+    const adaptedFix = adaptTextForFramework(rule.fix, framework);
+    const adaptedBasePrompt = adaptTextForFramework(rule.fixPrompt, framework);
 
     return {
       id: `finding.${rule.ruleId}`,
@@ -93,7 +103,7 @@ export function evaluateTechnicalHealth(ctx: TechnicalHealthContext): TechnicalH
       category: rule.category,
       scope: rule.scope,
       status: res.status,
-      level: rule.level,
+      level,
       title: rule.title,
       observation: res.observation,
       measuredValue: res.measuredValue,
@@ -105,9 +115,9 @@ export function evaluateTechnicalHealth(ctx: TechnicalHealthContext): TechnicalH
       confidence: res.confidence ?? (res.status === "unknown" ? 0 : 1),
       coverage: res.coverage ?? (res.status === "unknown" ? 0 : 1),
       whyItMatters: rule.whyItMatters,
-      fix: rule.fix,
+      fix: adaptedFix,
       fixPrompt: enrichFixPrompt({
-        basePrompt: rule.fixPrompt,
+        basePrompt: adaptedBasePrompt,
         status: res.status,
         observation: res.observation,
         measuredValue: res.measuredValue,
@@ -165,5 +175,6 @@ export function evaluateTechnicalHealth(ctx: TechnicalHealthContext): TechnicalH
     findings,
     counts,
     byCategory,
+    framework: framework ?? undefined,
   };
 }

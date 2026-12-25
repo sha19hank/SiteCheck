@@ -34,7 +34,19 @@ export function buildConversionEvidence(facts: StructuralFacts, understanding: W
     }));
   }
 
-  // Flows
+  // Flows — emit detected flows always, and absent flows ONLY when relevant to the site type
+  const siteType = String(understanding.websiteType || "unknown").toLowerCase();
+  const relevantAbsentFlows = new Set<string>(["pricing", "contact", "signup", "login"]);
+  if (siteType === "saas") {
+    relevantAbsentFlows.add("demo");
+    relevantAbsentFlows.add("trial");
+  } else if (siteType === "ecommerce" || siteType === "marketplace") {
+    relevantAbsentFlows.add("cart");
+    relevantAbsentFlows.add("booking");
+  } else if (siteType === "local_business" || siteType === "agency") {
+    relevantAbsentFlows.add("booking");
+  }
+
   const flows = [
     { key: "hasPricingFlow", name: "pricing" },
     { key: "hasContactFlow", name: "contact" },
@@ -47,7 +59,8 @@ export function buildConversionEvidence(facts: StructuralFacts, understanding: W
   ];
 
   for (const flow of flows) {
-    const isPresent = (conversion as any)[flow.key];
+    const isPresent = Boolean((conversion as any)[flow.key]);
+    if (!isPresent && !relevantAbsentFlows.has(flow.name)) continue;
     evidence.push(createEvidence({
       id: `${flow.name}_flow.${isPresent ? "present" : "absent"}`,
       category: "Conversion",

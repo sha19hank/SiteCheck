@@ -170,23 +170,46 @@ export interface FreeQuickWinPreview {
 export function filterTechnicalHealth(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   report: Record<string, any> | null | undefined,
-  isPaid: boolean
+  isPaid: boolean,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  experienceReport?: Record<string, any> | null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Record<string, any> | null {
   if (!report) return null;
   if (isPaid) return report;
 
-  const findings = Array.isArray(report.findings) ? report.findings : [];
+  const techFindings = Array.isArray(report.findings) ? report.findings : [];
+  const techIds = new Set(techFindings.map((f: { ruleId?: string }) => f.ruleId));
+  const expActionable = Array.isArray(experienceReport?.findings)
+    ? experienceReport.findings
+        .filter((ef: { status?: string; ruleId?: string }) => (ef.status === "fail" || ef.status === "warn") && !techIds.has(ef.ruleId))
+        .map((ef: Record<string, unknown>) => ({
+          id: `finding.${String(ef.ruleId || "")}`,
+          ruleId: String(ef.ruleId || ""),
+          domain: "experience",
+          category: String(ef.pillar || "experience"),
+          level: (ef.level as "error" | "warning" | "notice") || "warning",
+          status: (ef.status as "fail" | "warn") || "warn",
+          title: String(ef.title || ""),
+          observation: String(ef.observation || ""),
+          fix: String(ef.fix || ""),
+        }))
+    : [];
+
   const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
   const statusRank: Record<string, number> = { fail: 2, warn: 1 };
+  const expBoost = (f: { domain?: string; ruleId?: string }) =>
+    f.domain === "experience" && (f.ruleId === "exp.privacy_legitimacy" || f.ruleId === "exp.social_proof") ? 0.5 : 0;
 
-  const actionable = findings
+  const actionable = [...techFindings, ...expActionable]
     .filter((f: { status?: string }) => f.status === "fail" || f.status === "warn")
     .slice()
-    .sort((a: { level?: string; status?: string }, b: { level?: string; status?: string }) => {
+    .sort((a: { level?: string; status?: string; domain?: string; ruleId?: string }, b: { level?: string; status?: string; domain?: string; ruleId?: string }) => {
       const ld = (levelRank[b.level || "notice"] ?? 0) - (levelRank[a.level || "notice"] ?? 0);
       if (ld !== 0) return ld;
-      return (statusRank[b.status || "warn"] ?? 0) - (statusRank[a.status || "warn"] ?? 0);
+      const sd = (statusRank[b.status || "warn"] ?? 0) - (statusRank[a.status || "warn"] ?? 0);
+      if (sd !== 0) return sd;
+      return expBoost(b) - expBoost(a);
     });
 
   const topQuickWins: FreeQuickWinPreview[] = actionable.slice(0, 3).map((f: Record<string, unknown>) => {
@@ -194,7 +217,7 @@ export function filterTechnicalHealth(
     // Never leak redacted secret previews or specific JS bundle URLs in free preview
     const safeProof = f.ruleId === "sec.exposed_secrets"
       ? "Potential secret signature detected in public client code (unlock to see redacted details)."
-      : rawObs.slice(0, 140);
+      : rawObs.slice(0, 160);
     const rawFix = String(f.fix || "");
     const firstSentence = rawFix.split(".")[0]?.trim() || rawFix;
     return {
@@ -215,6 +238,7 @@ export function filterTechnicalHealth(
     siteHealthScore: report.siteHealthScore,
     counts: report.counts,
     byCategory: report.byCategory,
+    framework: report.framework ?? undefined,
     topQuickWins,
     // Locked for free users — never serialized over the wire
     findings: [],

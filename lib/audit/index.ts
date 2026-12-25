@@ -58,19 +58,31 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   const { scrapedData, scrapeDiagnostics } = scraperResult;
   const scrapeEnd = performance.now();
 
+  // ── Phase 1A: Deterministic Classification ──────────────────────────────────
+  const classStart = performance.now();
+  const deterministicClassification = classifyWebsite(scrapedData);
+  const classEnd = performance.now();
+
   // ── Phase 1.2: Technical Health & Passive Exposure Evaluator ─────────────
+  // Evaluates content/headings on the RENDERED DOM so JS-rendered SPAs never
+  // contradict themselves across Site Health vs Experience, while `onpage.thin_content`
+  // reports raw-HTML JS-only rendering exactly once.
   const { evaluateTechnicalHealth } = await import("./technical-health");
   const technicalHealth = evaluateTechnicalHealth({
     url: scrapeDiagnostics.finalUrl || url,
     domain,
     collectors: siteCollectors,
     psi: psiRich,
+    framework: siteCollectors.framework,
+    rendered: {
+      h1s: scrapedData.h1s ?? [],
+      h2Count: scrapedData.h2s?.length ?? 0,
+      h3Count: scrapedData.h3s?.length ?? 0,
+      bodyWordCount: scrapedData.bodyWordCount ?? 0,
+      imageCount: scrapedData.imageCount ?? 0,
+      isJsShell: Boolean(scrapeDiagnostics.isJsShell),
+    },
   });
-
-  // ── Phase 1A: Deterministic Classification ──────────────────────────────────
-  const classStart = performance.now();
-  const deterministicClassification = classifyWebsite(scrapedData);
-  const classEnd = performance.now();
 
   // ── Phase 1B: Structural Parser → Website Understanding (Deterministic) ───
   const wuStart = performance.now();
@@ -127,8 +139,16 @@ export async function runAudit(request: AuditRequest): Promise<AuditRecord> {
   });
   (websiteUnderstanding as unknown as { experienceReport?: unknown }).experienceReport = experienceReport;
   
-  // ── Layer 2: Deterministic scoring (Base Findings) ────────────────────────
+  // ── Layer 2: Deterministic scoring (aligned with Section 8 Experience checks) ─
   const scores = calculateScores(scrapedData, pageSpeedData, scrapeDiagnostics.finalUrl || url);
+  const { computeExperienceScores } = await import("./experience-engine/scores");
+  const expScores = computeExperienceScores(experienceReport.findings);
+  const expLabel = (v: number): "Excellent" | "Good" | "Needs work" | "Poor" =>
+    v >= 80 ? "Excellent" : v >= 60 ? "Good" : v >= 40 ? "Needs work" : "Poor";
+  scores.clarity = { ...scores.clarity, score: expScores.clarity, label: expLabel(expScores.clarity) };
+  scores.trust = { ...scores.trust, score: expScores.trust, label: expLabel(expScores.trust) };
+  scores.conversion = { ...scores.conversion, score: expScores.conversion, label: expLabel(expScores.conversion) };
+  scores.overall = expScores.overall;
 
   // ── Phase 2: Category Audit ───────────────────────────────────────────────
   const catStart = performance.now();

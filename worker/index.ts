@@ -120,7 +120,10 @@ const loop = new WorkerLoop(
 
       // Evaluate multi-page site-wide faults and merge into technicalHealth + score
       if (record.technicalHealth && crawlResult.pages.length > 0) {
-        const siteWideFindings = evaluateSiteWideChecks(crawlResult.pages);
+        const siteWideFindings = evaluateSiteWideChecks(crawlResult.pages, {
+          totalDiscovered: crawlResult.pagesDiscovered,
+          framework: record.technicalHealth.framework ?? null,
+        });
         record.technicalHealth = mergeSiteWideFindings(record.technicalHealth, siteWideFindings);
       }
 

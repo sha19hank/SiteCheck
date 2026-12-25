@@ -68,7 +68,7 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
         return { status: "pass", observation: `Meta description present (${len} chars).`, measuredValue: len, pagesEvaluated: 1, pagesAffected: 0 };
       }
       if (len === 0) {
-        return { status: "warn", observation: "Meta description is missing.", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+        return { status: "warn", observation: "Meta description is missing from initial HTML (search snippets and social previews will look bare).", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
       }
       return { status: "warn", observation: `Meta description length is ${len} chars (recommended 50–160).`, measuredValue: len, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
     },
@@ -85,12 +85,23 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
     fix: "Add one visible <h1> headline stating clearly what the product or page does.",
     fixPrompt: "Add a clear, visible <h1> element in the hero section that states what the site does and who it is for.",
     howToVerify: "Confirm exactly one primary <h1> exists in rendered HTML.",
-    evaluate: ({ collectors, url }) => {
+    evaluate: ({ collectors, rendered, url }) => {
       const meta = collectors.pageMeta;
-      if (!meta) return { status: "unknown", observation: "HTML metadata unavailable.", measuredValue: null };
-      return meta.h1Count >= 1
-        ? { status: "pass", observation: `Found ${meta.h1Count} <h1> element(s).`, measuredValue: meta.h1Count, pagesEvaluated: 1, pagesAffected: 0 }
-        : { status: "warn", observation: "No <h1> heading found in initial HTML.", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      if (!meta && !rendered) return { status: "unknown", observation: "HTML metadata unavailable.", measuredValue: null };
+      const renderedH1s = rendered && rendered.h1s.length > 0 ? rendered.h1s : null;
+      const count = renderedH1s ? renderedH1s.length : (meta?.h1Count ?? 0);
+      const sourceNote = renderedH1s && (meta?.h1Count ?? 0) === 0 ? " (rendered via JS)" : "";
+      if (count >= 1) {
+        const preview = renderedH1s?.[0] ?? meta?.h1Texts?.[0];
+        return {
+          status: "pass",
+          observation: `Found ${count} <h1> element(s)${sourceNote}${preview ? `: "${preview.slice(0, 70)}"` : ""}.`,
+          measuredValue: count,
+          pagesEvaluated: 1,
+          pagesAffected: 0,
+        };
+      }
+      return { status: "warn", observation: "No <h1> heading found on the page.", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
     },
   },
   {
@@ -105,12 +116,25 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
     fix: "Demote extra <h1> tags to <h2>/<h3> while keeping visual styling via CSS.",
     fixPrompt: "Keep only the main headline as <h1> and change secondary <h1> elements to <h2> while preserving the existing Tailwind/CSS classes.",
     howToVerify: "Confirm document has exactly 1 <h1>.",
-    evaluate: ({ collectors, url }) => {
+    evaluate: ({ collectors, rendered, url }) => {
       const meta = collectors.pageMeta;
-      if (!meta || meta.h1Count === 0) return { status: "unknown", observation: "No H1 found to evaluate uniqueness.", measuredValue: null };
-      return meta.h1Count === 1
-        ? { status: "pass", observation: "Exactly one <h1> found.", measuredValue: 1, pagesEvaluated: 1, pagesAffected: 0 }
-        : { status: "warn", observation: `Found ${meta.h1Count} <h1> elements on the page.`, measuredValue: meta.h1Count, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      if (!meta && !rendered) return { status: "unknown", observation: "HTML metadata unavailable.", measuredValue: null };
+      const h1List = rendered && rendered.h1s.length > 0 ? rendered.h1s : (meta?.h1Texts ?? []);
+      const count = rendered && rendered.h1s.length > 0 ? rendered.h1s.length : (meta?.h1Count ?? 0);
+      if (count === 0) return { status: "unknown", observation: "No H1 found to evaluate uniqueness.", measuredValue: null };
+      if (count === 1) {
+        return { status: "pass", observation: "Exactly one <h1> found.", measuredValue: 1, pagesEvaluated: 1, pagesAffected: 0 };
+      }
+      const details = h1List.slice(0, 4).map((t, idx) => `H1 #${idx + 1}: "${t.slice(0, 70)}"`);
+      return {
+        status: "warn",
+        observation: `Found ${count} <h1> elements on the page${details.length > 0 ? `: ${details.join(" | ")}` : ""}.`,
+        measuredValue: count,
+        affectedUrls: [url],
+        promptDetails: details,
+        pagesEvaluated: 1,
+        pagesAffected: 1,
+      };
     },
   },
   {
@@ -231,7 +255,7 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
       if (!meta) return { status: "unknown", observation: "HTML unavailable.", measuredValue: null };
       return meta.hasOpenGraph
         ? { status: "pass", observation: `Found OG tags: ${meta.openGraphTags.slice(0, 5).join(", ")}.`, measuredValue: meta.openGraphTags.length, pagesEvaluated: 1, pagesAffected: 0 }
-        : { status: "warn", observation: "No Open Graph meta tags detected.", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+        : { status: "warn", observation: "No Open Graph meta tags in initial HTML — shared links will have no preview card.", measuredValue: 0, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
     },
   },
   {
@@ -250,7 +274,7 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
       const meta = collectors.pageMeta;
       if (!meta) return { status: "unknown", observation: "HTML unavailable.", measuredValue: null };
       if (meta.totalImages === 0) {
-        return { status: "pass", observation: "No images found on initial HTML.", measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 };
+        return { status: "unknown", observation: "Not applicable — no images found in initial HTML to check.", measuredValue: null };
       }
       return meta.missingAltCount === 0
         ? { status: "pass", observation: `All ${meta.totalImages} image(s) include alt attributes.`, measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 }
@@ -273,7 +297,7 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
       const meta = collectors.pageMeta;
       if (!meta) return { status: "unknown", observation: "HTML unavailable.", measuredValue: null };
       if (meta.structuredDataCount === 0) {
-        return { status: "pass", observation: "No JSON-LD blocks present to fail syntax validation.", measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 };
+        return { status: "unknown", observation: "Not applicable — no JSON-LD structured data blocks present to validate.", measuredValue: null };
       }
       return meta.invalidStructuredDataCount === 0
         ? { status: "pass", observation: `All ${meta.structuredDataCount} JSON-LD block(s) parsed cleanly.`, measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 }
@@ -292,19 +316,33 @@ export const ON_PAGE_RULES: CheckDefinition[] = [
     fix: "Ensure meaningful SSR copy explains the offer, audience, and next step.",
     fixPrompt: "Review the initial HTML content for this page. If it's thin because of client-side rendering, move key marketing copy into server-rendered markup.",
     howToVerify: "Confirm initial HTML contains at least 100 readable words.",
-    evaluate: ({ collectors, url }) => {
+    evaluate: ({ collectors, rendered, url }) => {
       const meta = collectors.pageMeta;
       if (!meta) return { status: "unknown", observation: "HTML unavailable.", measuredValue: null };
-      if (meta.bodyWordCount >= 100) {
-        return { status: "pass", observation: `Page contains ${meta.bodyWordCount} readable words in HTML.`, measuredValue: meta.bodyWordCount, pagesEvaluated: 1, pagesAffected: 0 };
+      const rawWords = meta.bodyWordCount;
+      const renderedWords = rendered?.bodyWordCount ?? rawWords;
+      if (rawWords >= 100) {
+        return { status: "pass", observation: `Page contains ${rawWords} readable words in initial HTML.`, measuredValue: rawWords, pagesEvaluated: 1, pagesAffected: 0 };
       }
-      const isEmptyShell = meta.bodyWordCount < 25;
+      if (rawWords < 25) {
+        const obs = renderedWords >= 25
+          ? `Content only appears after JavaScript runs (raw HTML: ${rawWords} words, rendered page: ${renderedWords} words) — some search and social crawlers see a blank page.`
+          : `Initial HTML has only ${rawWords} readable word(s) — search and social crawlers see a nearly blank page.`;
+        return {
+          status: "fail",
+          levelOverride: "error",
+          observation: obs,
+          measuredValue: rawWords,
+          affectedUrls: [url],
+          promptDetails: [`Raw HTML words: ${rawWords}`, `Rendered words: ${renderedWords}`],
+          pagesEvaluated: 1,
+          pagesAffected: 1,
+        };
+      }
       return {
-        status: isEmptyShell ? "fail" : "warn",
-        observation: isEmptyShell
-          ? `Initial HTML has only ${meta.bodyWordCount} readable word(s) — client-rendered SPA shell hides content from crawlers.`
-          : `Initial HTML has only ${meta.bodyWordCount} readable word(s).`,
-        measuredValue: meta.bodyWordCount,
+        status: "warn",
+        observation: `Initial HTML has only ${rawWords} readable word(s).`,
+        measuredValue: rawWords,
         affectedUrls: [url],
         pagesEvaluated: 1,
         pagesAffected: 1,

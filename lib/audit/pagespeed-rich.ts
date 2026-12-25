@@ -31,6 +31,8 @@ export interface PsiStrategyResult {
   ttfbSeconds: number | null;
   totalByteWeightKb: number | null;
   consoleErrorsCount: number | null;
+  /** Up to 3 actual console error messages from Lighthouse (when available). */
+  consoleErrorSamples?: string[];
   deprecatedApisCount: number | null;
   topOpportunities: PsiOpportunity[];
 }
@@ -80,6 +82,23 @@ function itemCount(
   if (!audit) return null;
   const items = (audit.details as { items?: unknown[] } | undefined)?.items;
   return Array.isArray(items) ? items.length : 0;
+}
+
+function extractConsoleErrors(
+  audits: Record<string, Record<string, unknown>> | undefined
+): string[] {
+  const items = (audits?.["errors-in-console"]?.details as { items?: Array<Record<string, unknown>> } | undefined)?.items;
+  if (!Array.isArray(items)) return [];
+  const out: string[] = [];
+  for (const item of items) {
+    const desc = typeof item.description === "string"
+      ? item.description.replace(/\s+/g, " ").trim()
+      : "";
+    if (desc && out.length < 3) {
+      out.push(desc.slice(0, 160));
+    }
+  }
+  return out;
 }
 
 function catScore(
@@ -176,6 +195,7 @@ async function fetchStrategy(url: string, strategy: "mobile" | "desktop"): Promi
       ttfbSeconds: numVal(audits, "server-response-time", 1000),
       totalByteWeightKb: numVal(audits, "total-byte-weight", 1024),
       consoleErrorsCount: itemCount(audits, "errors-in-console"),
+      consoleErrorSamples: extractConsoleErrors(audits),
       deprecatedApisCount: itemCount(audits, "deprecations"),
       topOpportunities,
     };

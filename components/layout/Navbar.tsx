@@ -22,6 +22,7 @@ export default function Navbar() {
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-1">
           <Link href="/#how-it-works" className="btn-ghost text-xs">How it works</Link>
+          <Link href="/methodology" className="btn-ghost text-xs">Methodology</Link>
           <Link href="/pricing" className="btn-ghost text-xs">Pricing</Link>
           <Link href="/dashboard" className="btn-ghost text-xs">Dashboard</Link>
           <Link href="/login" className="btn-ghost text-xs">Sign in</Link>
@@ -51,6 +52,7 @@ export default function Navbar() {
       {menuOpen && (
         <div className="md:hidden bg-white border-t border-surface-200 px-4 py-4 flex flex-col gap-1">
           <Link href="/#how-it-works" className="btn-ghost justify-start text-sm" onClick={() => setMenuOpen(false)}>How it works</Link>
+          <Link href="/methodology"   className="btn-ghost justify-start text-sm" onClick={() => setMenuOpen(false)}>Methodology</Link>
           <Link href="/pricing"       className="btn-ghost justify-start text-sm" onClick={() => setMenuOpen(false)}>Pricing</Link>
           <Link href="/dashboard"     className="btn-ghost justify-start text-sm" onClick={() => setMenuOpen(false)}>Dashboard</Link>
           <Link href="/login"         className="btn-ghost justify-start text-sm" onClick={() => setMenuOpen(false)}>Sign in</Link>

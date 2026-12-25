@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { buildFindingsCsv, buildPagesCsv } from "@/lib/export/csv";
+import { experienceFindingToUnifiedFinding } from "@/lib/audit/experience-engine/scores";
 import { canAccessAudit, isDevUnlockEnabled } from "@/lib/security/entitlements";
 import { ANON_COOKIE_NAME, verifySignedAnonCookie, getAnonCookieSecret } from "@/lib/auth/anon-cookie";
 
@@ -16,7 +17,7 @@ export async function GET(
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     const { data, error } = await supabase
       .from("audits")
-      .select("id, user_id, anon_token_hash, is_public, share_token, domain, is_paid, technical_health")
+      .select("id, user_id, anon_token_hash, is_public, share_token, url, domain, is_paid, technical_health, website_understanding")
       .eq(isUuid ? "id" : "share_token", id)
       .single();
 
@@ -79,8 +80,16 @@ export async function GET(
         }))
       );
     } else {
-      const findings = Array.isArray(data.technical_health?.findings) ? data.technical_health.findings : [];
-      csv = buildFindingsCsv(findings);
+      const techFindings = Array.isArray(data.technical_health?.findings) ? data.technical_health.findings : [];
+      const seenRuleIds = new Set(techFindings.map((f: { ruleId?: string }) => f.ruleId));
+      const expFindings = Array.isArray(data.website_understanding?.experienceReport?.findings)
+        ? data.website_understanding.experienceReport.findings
+            .filter((ef: { status?: string; ruleId?: string }) => (ef.status === "fail" || ef.status === "warn") && !seenRuleIds.has(ef.ruleId))
+            .map((ef: Parameters<typeof experienceFindingToUnifiedFinding>[0]) =>
+              experienceFindingToUnifiedFinding(ef, data.url, data.technical_health?.framework ?? null)
+            )
+        : [];
+      csv = buildFindingsCsv([...techFindings, ...expFindings]);
     }
 
     return new NextResponse(csv, {

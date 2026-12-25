@@ -83,16 +83,25 @@ export function extractCrawledPage(input: ExtractPageInput): CrawledPageRecord {
   const internalLinkSet = new Set<string>();
   const externalLinkSet = new Set<string>();
   let emptyAnchorCount = 0;
+  const emptyAnchorSamples: string[] = [];
 
   $("a[href]").each((_, el) => {
     const rawHref = ($(el).attr("href") || "").trim();
+    const isDecorative =
+      $(el).attr("aria-hidden") === "true" || $(el).attr("tabindex") === "-1";
     const anchorText = $(el).text().replace(/\s+/g, " ").trim();
     const hasAriaOrImgAlt =
       Boolean($(el).attr("aria-label")?.trim()) ||
+      Boolean($(el).attr("aria-labelledby")?.trim()) ||
       Boolean($(el).attr("title")?.trim()) ||
-      Boolean($(el).find("img[alt]").attr("alt")?.trim());
-    if (!anchorText && !hasAriaOrImgAlt && rawHref && !rawHref.startsWith("#")) {
+      Boolean($(el).find("img[alt]").attr("alt")?.trim()) ||
+      Boolean($(el).find("svg[aria-label]").attr("aria-label")?.trim()) ||
+      Boolean($(el).find("svg title").first().text().trim());
+    if (!isDecorative && !anchorText && !hasAriaOrImgAlt && rawHref && !rawHref.startsWith("#")) {
       emptyAnchorCount++;
+      if (emptyAnchorSamples.length < 3) {
+        emptyAnchorSamples.push(rawHref.slice(0, 100));
+      }
     }
 
     const norm = normalizeCrawlUrl(rawHref, input.finalUrl);
@@ -142,6 +151,7 @@ export function extractCrawledPage(input: ExtractPageInput): CrawledPageRecord {
     structuredDataCount,
     invalidStructuredDataCount,
     emptyAnchorCount,
+    emptyAnchorSamples,
     mixedContentCount,
     contentFingerprint,
     navLinks: Array.from(navLinkSet).slice(0, 50),

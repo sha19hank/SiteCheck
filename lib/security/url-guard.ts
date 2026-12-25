@@ -289,6 +289,8 @@ export interface SafeFetchResult {
   redirectCount: number;
   redirectChain: string[];
   truncated: boolean;
+  /** Time to first response headers of the final (non-redirect) hop in ms. */
+  finalHopTtfbMs?: number;
 }
 
 /**
@@ -319,12 +321,14 @@ export async function safeFetch(
       throw new UnsafeUrlError("Request timed out", "TIMEOUT");
     }
 
+    const hopStart = performance.now();
     const res = await fetch(url.toString(), {
       method,
       headers,
       redirect: "manual",
       signal: AbortSignal.timeout(remainingMs),
     });
+    const finalHopTtfbMs = Math.round(performance.now() - hopStart);
 
     const isRedirect = res.status >= 300 && res.status < 400;
     const location = res.headers.get("location");
@@ -376,6 +380,7 @@ export async function safeFetch(
       redirectCount: redirectChain.length,
       redirectChain,
       truncated,
+      finalHopTtfbMs,
     };
   }
 

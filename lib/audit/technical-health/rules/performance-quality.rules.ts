@@ -4,6 +4,7 @@
 
 import { CHECK_RULE_VERSION } from "../types.ts";
 import type { CheckDefinition } from "../types.ts";
+import { isSharedHostingSubdomain } from "../../collectors/exposure-scan.ts";
 
 export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
   {
@@ -21,8 +22,13 @@ export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
     evaluate: ({ collectors, url }) => {
       const ttfb = collectors.headers.ttfbMs;
       if (!collectors.headers.available || ttfb === null) return { status: "unknown", observation: "TTFB not measured.", measuredValue: null };
-      if (ttfb <= 800) return { status: "pass", observation: `TTFB measured at ${ttfb} ms.`, measuredValue: ttfb, pagesEvaluated: 1, pagesAffected: 0 };
-      return { status: "warn", observation: `TTFB measured at ${ttfb} ms (target <= 800 ms).`, measuredValue: ttfb, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      const hops = collectors.headers.redirectCount;
+      const totalWithRedirects = collectors.headers.initialHopTtfbMs;
+      const hopNote = hops > 0 && totalWithRedirects && totalWithRedirects > ttfb
+        ? ` (${totalWithRedirects} ms total incl. ${hops} redirect hop(s))`
+        : "";
+      if (ttfb <= 800) return { status: "pass", observation: `Final-hop TTFB measured at ${ttfb} ms${hopNote}.`, measuredValue: ttfb, pagesEvaluated: 1, pagesAffected: 0 };
+      return { status: "warn", observation: `Final-hop TTFB measured at ${ttfb} ms${hopNote} (target <= 800 ms).`, measuredValue: ttfb, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
     },
   },
   {
@@ -263,9 +269,19 @@ export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
       if (!psi?.mobile.available || count === null || count === undefined) {
         return { status: "unknown", observation: "Console error count not measured.", measuredValue: null };
       }
-      return count === 0
-        ? { status: "pass", observation: "0 console errors recorded by Lighthouse.", measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 }
-        : { status: "warn", observation: `${count} console error(s) recorded by Lighthouse.`, measuredValue: count, affectedUrls: [url], pagesEvaluated: 1, pagesAffected: 1 };
+      if (count === 0) {
+        return { status: "pass", observation: "0 console errors recorded by Lighthouse.", measuredValue: 0, pagesEvaluated: 1, pagesAffected: 0 };
+      }
+      const samples = psi.mobile.consoleErrorSamples ?? [];
+      return {
+        status: "warn",
+        observation: `${count} console error(s) recorded by Lighthouse${samples[0] ? `: "${samples[0]}"` : ""}.`,
+        measuredValue: count,
+        affectedUrls: [url],
+        promptDetails: samples.slice(0, 3),
+        pagesEvaluated: 1,
+        pagesAffected: 1,
+      };
     },
   },
   {
@@ -280,7 +296,10 @@ export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
     fix: "Add a TXT record starting with `v=spf1` authorizing your email provider.",
     fixPrompt: "Draft the exact DNS TXT SPF record (`v=spf1 ... ~all`) for my email provider (e.g., Resend / Google Workspace).",
     howToVerify: "Run `nslookup -type=TXT yourdomain.com` and verify `v=spf1`.",
-    evaluate: ({ collectors }) => {
+    evaluate: ({ collectors, domain }) => {
+      if (isSharedHostingSubdomain(domain)) {
+        return { status: "unknown", observation: `Not applicable on shared hosting subdomain (${domain}) — you do not control root DNS records.`, measuredValue: null };
+      }
       if (!collectors.dnsEmail.available) return { status: "unknown", observation: "DNS TXT lookup unavailable.", measuredValue: null };
       return collectors.dnsEmail.hasSpf
         ? { status: "pass", observation: `SPF record found: ${collectors.dnsEmail.spfRecord}`, measuredValue: true }
@@ -299,7 +318,10 @@ export const PERFORMANCE_QUALITY_RULES: CheckDefinition[] = [
     fix: "Add a `_dmarc` TXT record starting with `v=DMARC1; p=none; rua=mailto:dmarc@yourdomain.com`.",
     fixPrompt: "Draft the exact `_dmarc` DNS TXT record to enable DMARC monitoring safely without blocking legitimate emails.",
     howToVerify: "Run `nslookup -type=TXT _dmarc.yourdomain.com` and verify `v=DMARC1`.",
-    evaluate: ({ collectors }) => {
+    evaluate: ({ collectors, domain }) => {
+      if (isSharedHostingSubdomain(domain)) {
+        return { status: "unknown", observation: `Not applicable on shared hosting subdomain (${domain}) — you do not control root DNS records.`, measuredValue: null };
+      }
       if (!collectors.dnsEmail.available) return { status: "unknown", observation: "DNS DMARC lookup unavailable.", measuredValue: null };
       return collectors.dnsEmail.hasDmarc
         ? { status: "pass", observation: `DMARC record found: ${collectors.dnsEmail.dmarcRecord}`, measuredValue: true }

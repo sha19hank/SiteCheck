@@ -19,6 +19,7 @@ import {
   type FixStatus,
   type UserSettableFixStatus,
 } from "@/lib/audit/fix-tracker";
+import { mergeActionableFindings } from "@/lib/audit/experience-engine/scores";
 
 function fixBadgeStyle(status: FixStatus): string {
   if (status === "verified") return "bg-emerald-100 text-emerald-800 border-emerald-200";
@@ -165,11 +166,12 @@ export function PaidSectionsV3({
     return true;
   });
 
-  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
-  const playbookItems = findings
-    .filter(f => f.status === "fail" || f.status === "warn")
-    .slice()
-    .sort((a, b) => (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0));
+  const playbookItems = mergeActionableFindings(
+    findings as never,
+    experienceReport,
+    report.url || `https://${report.domain}`,
+    technicalHealth.framework as never
+  ) as V3Finding[];
 
   const todayItems = playbookItems.filter(f => f.level === "error");
   const weekItems = playbookItems.filter(f => f.level === "warning");
@@ -246,7 +248,7 @@ export function PaidSectionsV3({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-900">{f.title}</span>
                 <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border", statusPill(f.status))}>
-                  {f.status}
+                  {f.status === "unknown" ? "N/A" : f.status}
                 </span>
               </div>
               <p className="text-xs text-slate-600">{f.observation}</p>
@@ -762,14 +764,14 @@ export function PaidSectionsV3({
             <p className="font-bold text-slate-900 mt-0.5">{technicalHealth.ruleVersion}</p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <p className="text-slate-400 uppercase text-[10px]">Weighted Coverage</p>
-            <p className="font-bold text-slate-900 mt-0.5">
-              {technicalHealth.siteHealthScore.evaluatedWeight} / {technicalHealth.siteHealthScore.totalWeight} pts ({Math.round(technicalHealth.siteHealthScore.coverageRatio * 100)}%)
-            </p>
+            <p className="text-slate-400 uppercase text-[10px]">Detected Stack</p>
+            <p className="font-bold text-slate-900 mt-0.5">{technicalHealth.framework?.label || "Web App"}</p>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <p className="text-slate-400 uppercase text-[10px]">Formula Weights (per check)</p>
-            <p className="font-bold text-slate-900 mt-0.5">Error = 5 pts · Warning = 2 pts · Notice = 0 pts</p>
+            <p className="text-slate-400 uppercase text-[10px]">Scoring Methodology</p>
+            <a href="/methodology" className="font-bold text-brand-700 hover:underline underline-offset-2 mt-0.5 inline-block">
+              How your score works →
+            </a>
           </div>
         </div>
 

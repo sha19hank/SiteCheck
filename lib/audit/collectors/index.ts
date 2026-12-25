@@ -11,13 +11,14 @@ import { collectRobotsSitemap } from "./robots-sitemap.ts";
 import { collectExposureScan } from "./exposure-scan.ts";
 import { collectCrux } from "./crux.ts";
 import { extractPageMetaSignals } from "./page-meta.ts";
+import { detectFramework } from "../framework-detect.ts";
 import type { SiteCollectorsBundle } from "./types.ts";
 
 export * from "./types.ts";
 export { collectHeaders, collectTlsCert, inspectCookieFlags } from "./headers-tls.ts";
 export { collectDnsEmail, parseSpfRecord, parseDmarcRecord } from "./dns-email.ts";
 export { collectRobotsSitemap, parseRobotsTxt } from "./robots-sitemap.ts";
-export { collectExposureScan, scanContentForExposures, extractSourceMapReference } from "./exposure-scan.ts";
+export { collectExposureScan, scanContentForExposures, extractSourceMapReference, isSameSiteScriptHost, isSharedHostingSubdomain } from "./exposure-scan.ts";
 export { collectCrux } from "./crux.ts";
 export { extractPageMetaSignals } from "./page-meta.ts";
 
@@ -37,6 +38,12 @@ export async function runSiteCollectors(
     ? extractPageMetaSignals(headerPack.htmlBody, headerPack.headers.finalUrl || url)
     : null;
 
+  const framework = detectFramework({
+    html: headerPack.htmlBody,
+    scriptUrls: pageMeta?.scriptUrls ?? [],
+    poweredByHeader: headerPack.headers.poweredByHeader,
+  });
+
   const exposure = await collectExposureScan(
     headerPack.headers.finalUrl || url,
     headerPack.htmlBody,
@@ -52,5 +59,6 @@ export async function runSiteCollectors(
     exposure,
     crux,
     pageMeta,
+    framework,
   };
 }

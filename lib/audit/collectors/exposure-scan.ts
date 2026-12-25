@@ -219,6 +219,26 @@ function splitDomain(hostname: string): { registrable: string; label: string; tl
 }
 
 /**
+ * Pure helper: returns true when `hostnameOrUrl` sits on a shared multi-tenant
+ * hosting subdomain (e.g., `myapp.onrender.com`, `foo.vercel.app`) where the
+ * site owner does NOT control root domain DNS records (SPF / DMARC).
+ */
+export function isSharedHostingSubdomain(hostnameOrUrl: string): boolean {
+  let host = hostnameOrUrl.trim().toLowerCase();
+  try {
+    if (host.includes("://")) host = new URL(host).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  host = host.replace(/\.$/, "");
+  const parts = host.split(".").filter(Boolean);
+  if (parts.length < 3) return false;
+  const domain = splitDomain(host);
+  if (!domain) return false;
+  return SHARED_TENANT_SUFFIXES.has(domain.registrable);
+}
+
+/**
  * Pure helper: decides whether a referenced JS bundle belongs to the same site
  * (exact origin, subdomain of same non-shared eTLD+1, or brand-matched CDN such
  * as `b.stripecdn.com` for `stripe.com` / `github.githubassets.com` for `github.com`).

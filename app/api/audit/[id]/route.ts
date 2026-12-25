@@ -148,7 +148,7 @@ export async function GET(
     shareToken:  data.share_token,
     devUnlocked,
     screenshots: data.screenshot_data ?? null,
-    technicalHealth: filterTechnicalHealth(data.technical_health, isPaid),
+    technicalHealth: filterTechnicalHealth(data.technical_health, isPaid, wu?.experienceReport ?? null),
     psiRich: filterPsiRich(data.psi_rich, isPaid),
     cruxData: isPaid ? (data.crux_data ?? null) : null,
     experienceReport: isPaid ? (wu?.experienceReport ?? null) : null,

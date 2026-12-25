@@ -52,6 +52,11 @@ export function extractPageMetaSignals(html: string, pageUrl: string): PageMetaS
   const h1Count = $("h1").length;
   const h2Count = $("h2").length;
   const h3Count = $("h3").length;
+  const h1Texts: string[] = [];
+  $("h1").each((_, el) => {
+    const t = $(el).text().replace(/\s+/g, " ").trim();
+    if (t && h1Texts.length < 5) h1Texts.push(t.slice(0, 100));
+  });
 
   // JSON-LD validity check
   let structuredDataCount = 0;
@@ -67,11 +72,15 @@ export function extractPageMetaSignals(html: string, pageUrl: string): PageMetaS
     }
   });
 
-  // Script URLs (for passive exposure scanning)
+  // Script URLs (for passive exposure scanning — includes modulepreload/preload scripts)
   const scriptUrls: string[] = [];
   $("script[src]").each((_, el) => {
     const src = $(el).attr("src")?.trim();
     if (src) scriptUrls.push(src);
+  });
+  $('link[rel="modulepreload"][href], link[rel="preload"][as="script"][href]').each((_, el) => {
+    const href = $(el).attr("href")?.trim();
+    if (href && /\.m?js(\?|$|#)/i.test(href)) scriptUrls.push(href);
   });
 
   // Mixed content detection (HTTP subresources on HTTPS pages)
@@ -113,6 +122,7 @@ export function extractPageMetaSignals(html: string, pageUrl: string): PageMetaS
     h1Count,
     h2Count,
     h3Count,
+    h1Texts,
     title,
     metaDescription,
     hasViewport,

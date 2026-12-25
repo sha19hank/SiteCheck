@@ -83,7 +83,7 @@ export const CRAWLABILITY_RULES: CheckDefinition[] = [
     howToVerify: "Inspect /robots.txt and confirm public pages are allowed.",
     evaluate: ({ collectors }) => {
       if (!collectors.robotsSitemap.available) return { status: "unknown", observation: "robots.txt check unavailable.", measuredValue: null };
-      if (!collectors.robotsSitemap.hasRobotsTxt) return { status: "pass", observation: "No robots.txt blocking root.", measuredValue: false };
+      if (!collectors.robotsSitemap.hasRobotsTxt) return { status: "unknown", observation: "Not applicable — no robots.txt file present.", measuredValue: null };
       return collectors.robotsSitemap.blocksRoot
         ? { status: "fail", observation: "robots.txt contains `Disallow: /` for User-agent: *.", measuredValue: true }
         : { status: "pass", observation: "robots.txt does not block the entire site.", measuredValue: false };

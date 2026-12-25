@@ -161,10 +161,13 @@ export default function ReportViewV3(props: ReportViewV3Props) {
               technicalHealth={technicalHealth}
               psiRich={psiRich}
               scanScope={scanScope}
+              experienceReport={experienceReport}
             />
             <Website60sSection auditId={auditId} understanding={understandingSummary} />
             <TopQuickWinsSection
               technicalHealth={technicalHealth}
+              experienceReport={experienceReport}
+              url={report.url || `https://${report.domain}`}
               isPaid={canViewPaid}
               onUnlock={() => setShowPayment(true)}
             />

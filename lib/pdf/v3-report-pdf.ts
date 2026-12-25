@@ -12,6 +12,7 @@ import type { TechnicalHealthReport, Finding } from "@/lib/audit/technical-healt
 import type { PageSpeedRichData } from "@/lib/audit/pagespeed-rich";
 import type { CruxResult } from "@/lib/audit/collectors/types";
 import type { ExperienceReport } from "@/lib/audit/experience-engine/types";
+import { mergeActionableFindings } from "@/lib/audit/experience-engine/scores";
 import type { FixTrackerMap } from "@/lib/audit/fix-tracker";
 
 export interface WhiteLabelOptions {
@@ -87,17 +88,12 @@ function levelColor(level: Finding["level"], status: Finding["status"]): string 
   return "#475569";
 }
 
-function sortActionable(findings: Finding[]): Finding[] {
-  const levelRank: Record<string, number> = { error: 3, warning: 2, notice: 1 };
-  const statusRank: Record<string, number> = { fail: 2, warn: 1 };
-  return findings
-    .filter(f => f.status === "fail" || f.status === "warn")
-    .slice()
-    .sort((a, b) => {
-      const ld = (levelRank[b.level] ?? 0) - (levelRank[a.level] ?? 0);
-      if (ld !== 0) return ld;
-      return (statusRank[b.status] ?? 0) - (statusRank[a.status] ?? 0);
-    });
+function priorityLabel(level: Finding["level"], status: Finding["status"]): string {
+  if (status === "pass") return "PASS";
+  if (status === "unknown") return "N/A";
+  if (level === "error") return "HIGH";
+  if (level === "warning") return "MEDIUM";
+  return "LOW";
 }
 
 const S = StyleSheet.create({
@@ -181,7 +177,7 @@ const S = StyleSheet.create({
   compactRow: {
     borderBottomWidth: 0.5,
     borderBottomColor: "#e2e8f0",
-    paddingVertical: 4,
+    paddingVertical: 2.5,
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 8,
@@ -242,7 +238,12 @@ function V3PdfDocument(input: V3PdfInput) {
 
   const th = input.technicalHealth;
   const score = th.siteHealthScore.score;
-  const actionable = sortActionable(th.findings);
+  const actionable = mergeActionableFindings(
+    th.findings,
+    input.experienceReport,
+    input.url,
+    th.framework ?? null
+  );
   const quickWins = actionable.slice(0, 3);
   const securityFindings = th.findings.filter(f => f.category === "security_exposure");
   const otherFindings = th.findings.filter(f => f.category !== "security_exposure");
@@ -360,6 +361,18 @@ function V3PdfDocument(input: V3PdfInput) {
           React.createElement(Text, { style: [S.scoreText, { color: brandColor }] as never }, score === null ? "—" : `${score}`),
           React.createElement(Text, { style: S.scoreSub }, "Health")
         ),
+        exp
+          ? React.createElement(
+              View,
+              { style: [S.scoreBadge, { borderColor: exp.overall >= 80 ? "#047857" : exp.overall >= 60 ? "#b45309" : "#be123c" }] as never },
+              React.createElement(
+                Text,
+                { style: [S.scoreText, { color: exp.overall >= 80 ? "#047857" : exp.overall >= 60 ? "#b45309" : "#be123c" }] as never },
+                `${Math.round(exp.overall)}`
+              ),
+              React.createElement(Text, { style: S.scoreSub }, "Experience")
+            )
+          : null,
         React.createElement(
           View,
           { style: S.heroContent },
@@ -368,15 +381,15 @@ function V3PdfDocument(input: V3PdfInput) {
             Text,
             { style: S.heroNote },
             score === null
-              ? "Fewer than 50% of weighted checks could be evaluated; no score is shown."
-              : `Deterministic audit covering ${Math.round(th.siteHealthScore.coverageRatio * 100)}% of weighted checks (rules v${th.ruleVersion}). Scoring weights: Error = 5 pts, Warning = 2 pts, Notice = 0 pts.`
+              ? "Fewer than 50% of applicable checks could be evaluated; no score is shown."
+              : `Deterministic audit covering ${Math.round(th.siteHealthScore.coverageRatio * 100)}% of applicable checks (rules v${th.ruleVersion}). See sitecheck.ai/methodology for how scores work.`
           ),
-          React.createElement(Text, { style: S.mutedText }, `Scanned URL: ${input.url}`),
+          React.createElement(Text, { style: S.mutedText }, `Scanned URL: ${input.url}${th.framework?.label ? ` · Stack: ${th.framework.label}` : ""}`),
           th.findings.some(f => f.ruleId === "onpage.thin_content" && f.status === "fail")
             ? React.createElement(
                 Text,
                 { style: [S.statusTag, { color: "#b45309", marginTop: 3 }] as never },
-                "NOTE: Client-rendered SPA shell detected (< 25 words in raw HTML). Scores reflect the empty shell."
+                "JS-ONLY CONTENT: Main copy loads after JavaScript runs — some search and social crawlers see a blank page."
               )
             : null
         )
@@ -455,7 +468,7 @@ function V3PdfDocument(input: V3PdfInput) {
                 View,
                 { style: S.cardTop },
                 React.createElement(Text, { style: S.cardTitle }, `${i + 1}. ${f.title}`),
-                React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, `${f.level} · ${f.status}`)
+                React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, priorityLabel(f.level, f.status))
               ),
               React.createElement(Text, { style: S.bodyText }, `Proof: ${f.observation}`),
               React.createElement(Text, { style: S.mutedText }, `Direction: ${f.fix}`)
@@ -491,7 +504,7 @@ function V3PdfDocument(input: V3PdfInput) {
             React.createElement(Text, { style: S.rowTitle }, f.title),
             React.createElement(Text, { style: S.rowObs }, f.observation)
           ),
-          React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, f.status)
+          React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, f.status === "unknown" ? "N/A" : f.status)
         )
       ),
 
@@ -500,7 +513,7 @@ function V3PdfDocument(input: V3PdfInput) {
       React.createElement(
         Text,
         { style: S.disclaimer },
-        "Status: pass / warn / fail. Scoring weights per check level: Error = 5 pts, Warning = 2 pts, Notice = 0 pts."
+        "Status: pass / warn / fail / N/A (not applicable checks are excluded from scoring)."
       ),
       ...Array.from(byCategory.entries()).flatMap(([category, items]) => [
         React.createElement(Text, { key: `cat-${category}`, style: S.subTitle }, category.replace(/_/g, " ")),
@@ -514,7 +527,7 @@ function V3PdfDocument(input: V3PdfInput) {
               React.createElement(Text, { style: S.rowTitle }, f.title),
               React.createElement(Text, { style: S.rowObs }, f.observation)
             ),
-            React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, f.status)
+            React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, f.status === "unknown" ? "N/A" : f.status)
           )
         ),
       ]),
@@ -626,7 +639,7 @@ function V3PdfDocument(input: V3PdfInput) {
                 View,
                 { style: S.cardTop },
                 React.createElement(Text, { style: S.cardTitle }, `${i + 1}. ${f.title} (${f.ruleId})`),
-                React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, `${f.level} · ${f.status}`)
+                React.createElement(Text, { style: [S.statusTag, { color: levelColor(f.level, f.status) }] as never }, priorityLabel(f.level, f.status))
               ),
               React.createElement(Text, { style: S.bodyText }, `Observation: ${f.observation}`),
               React.createElement(Text, { style: S.bodyText }, `Why it matters: ${f.whyItMatters}`),
@@ -707,18 +720,24 @@ function V3PdfDocument(input: V3PdfInput) {
           React.createElement(Text, { style: S.kpiLabel }, "Engine Version"),
           React.createElement(Text, { style: S.bodyText }, input.engineVersion || "2.0.0")
         ),
-        React.createElement(
-          View,
-          { style: S.kpiBox },
-          React.createElement(Text, { style: S.kpiLabel }, "Weighted Coverage"),
-          React.createElement(Text, { style: S.bodyText }, `${Math.round(th.siteHealthScore.coverageRatio * 100)}% (${th.siteHealthScore.evaluatedWeight}/${th.siteHealthScore.totalWeight} pts)`)
-        ),
-        React.createElement(
-          View,
-          { style: S.kpiBox },
-          React.createElement(Text, { style: S.kpiLabel }, "Formula Weights"),
-          React.createElement(Text, { style: S.bodyText }, "Error = 5 pts · Warning = 2 pts · Notice = 0 pts")
-        ),
+          React.createElement(
+            View,
+            { style: S.kpiBox },
+            React.createElement(Text, { style: S.kpiLabel }, "Detected Stack"),
+            React.createElement(Text, { style: S.bodyText }, th.framework?.label || "Web App")
+          ),
+          React.createElement(
+            View,
+            { style: S.kpiBox },
+            React.createElement(Text, { style: S.kpiLabel }, "Applicable Coverage"),
+            React.createElement(Text, { style: S.bodyText }, `${Math.round(th.siteHealthScore.coverageRatio * 100)}%`)
+          ),
+          React.createElement(
+            View,
+            { style: S.kpiBox },
+            React.createElement(Text, { style: S.kpiLabel }, "Methodology"),
+            React.createElement(Text, { style: S.bodyText }, "sitecheck.ai/methodology")
+          ),
         React.createElement(
           View,
           { style: S.kpiBox },
